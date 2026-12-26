@@ -294,16 +294,18 @@ final class Main: NSObject, NSWindowDelegate {
     }
     private func drawHead(_ c: Panel) {
         guard let sc = scan else { return }; let w = c.bounds.width; if !cullOn {
-            let m = grid.marked.count; c.write(Look.str(m > 0 ? "\(m) highlighted" : Main.viewNames[view.rawValue] + "  \(list.count)" + (minScore > 0 ? "   \(minScore)★ and up" : ""), 23, m > 0 ? Look.blue : Look.text, bold: true), 0, 0, width: w)
+            let m = grid.marked.count; var t = "\(m) highlighted"; if m == 0 { t = "\(Main.viewNames[view.rawValue])  \(list.count)"; if minScore > 0 { t += "   \(minScore)★ and up" } }; c.write(Look.str(t, 23, m > 0 ? Look.blue : Look.text, bold: true), 0, 0, width: w)
             c.write(Look.str(m > 0 ? "The keys below change all of them at once." : "Green frames are selected. Highlight several photos to change them together.", 14, Look.dim, clip: true), 0, 33, width: w, height: 18); return
         }
-        let keep = grid.items.filter { spared.contains($0) }.count, n = grid.items.count - keep
-        c.write(Look.str((grid.items.isEmpty ? (sc.finished ? "No bad photos found" : "No bad photos found so far") : "Discard \(n) photo" + (n == 1 ? " that looks bad?" : "s that look bad?")) + (sc.finished ? "" : "    Still checking: \(sc.done) of \(sc.total)"), 23, bold: true), 0, 0, width: w)
-        c.write(Look.str("Strictness \(level + 1) of \(Judge.levels.count)" + (keep > 0 ? ".  Keeping \(keep)" : "") + ".  The files stay where they are, and Delete undoes this.", 14, Look.dim, clip: true), 0, 33, width: w, height: 18)
+        let keep = grid.items.filter { spared.contains($0) }.count, n = grid.items.count - keep; var title = "Discard \(n) photo" + (n == 1 ? " that looks bad?" : "s that look bad?")
+        if grid.items.isEmpty { title = sc.finished ? "No bad photos found" : "No bad photos found so far" }; if !sc.finished { title += "    Still checking: \(sc.done) of \(sc.total)" }
+        c.write(Look.str(title, 23, bold: true), 0, 0, width: w)
+        c.write(Look.str("Strictness \(level + 1) of \(Judge.levels.count)\(keep > 0 ? ".  Keeping \(keep)" : "").  The files stay where they are, and Delete undoes this.", 14, Look.dim, clip: true), 0, 33, width: w, height: 18)
     }
     private func fillCull() {
         guard let l = lib else { return }; let was = grid.items.indices.contains(grid.index) ? grid.items[grid.index] : nil; func key(_ p: Photo) -> Double { Judge.problem(p, level) == "Blurry" ? p.quality!.sharp : 0 }
-        grid.items = l.photos.filter { $0.mark == .none && $0.score == 0 && Judge.problem($0, level) != nil }.map { ($0, key($0)) }.sorted { $0.1 == $1.1 ? $0.0.place < $1.0.place : $0.1 < $1.1 }.map { $0.0 }
+        let bad: [Photo] = l.photos.filter { (p: Photo) -> Bool in p.mark == .none && p.score == 0 && Judge.problem(p, level) != nil }
+        grid.items = bad.sorted { (a: Photo, b: Photo) -> Bool in let x = key(a), y = key(b); return x == y ? a.place < b.place : x < y }
         grid.index = max(0, was.flatMap { grid.items.firstIndex(of: $0) } ?? 0); showKeys(); head.needsDisplay = true; grid.needsDisplay = true
     }
     private func openCull() { if pairOn { setPair(false) }; cullOn = true; gridOn = true; pic.lens.zoomed = false; spared = []; grid.marked = []; level = Judge.standard; grid.items = []; grid.index = 0; grid.spared = spared; grid.tagFor = { [unowned self] in Judge.problem($0, level) }; showInfo(); fillCull() }

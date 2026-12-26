@@ -1,0 +1,70 @@
+# Push a tag such as v1.0.0 to publish a release. Run it by hand to build everything without publishing.
+name: Release
+on:
+  push: { tags: ['v*'] }
+  workflow_dispatch:
+permissions: { contents: write }
+env: { VERSION: "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0' }}" }
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          $v = $env:VERSION.TrimStart('v')
+          (Get-Content src/App.cs -Raw) -replace 'Version\("[\d.]+"\)', "Version(`"$v.0`")" | Set-Content src/App.cs -Encoding UTF8 -NoNewline
+          ./build.ps1; ./build.ps1 -Test
+          test/KeepersTest.exe lib $env:RUNNER_TEMP/lib; if ($LASTEXITCODE) { exit 1 }
+          if ((Get-Item Keepers.exe).VersionInfo.FileVersion -ne "$v.0") { throw 'The version did not reach the exe' }
+      - name: Package the installer and the portable zip
+        run: |
+          $v = $env:VERSION.TrimStart('v')
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$v" packaging\keepers.iss; if ($LASTEXITCODE) { exit 1 }
+          mkdir dist\Keepers | Out-Null; copy Keepers.exe dist\Keepers; copy LICENSE dist\Keepers\LICENSE.txt
+          Set-Content dist\Keepers\portable.txt "While this file is beside Keepers.exe, Keepers keeps its settings in this folder and nothing outside it."
+          Compress-Archive dist\Keepers dist\Keepers-Windows-portable.zip
+      - name: Install it, start it, remove it
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Keepers"
+          Start-Process dist\Keepers-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /TASKS="foldermenu"' -Wait
+          if (!(Test-Path "$dir\Keepers.exe")) { throw 'Not installed' }
+          if ((Get-Item 'HKCU:\Software\Classes\Directory\shell\Keepers\command').GetValue('') -notmatch 'Keepers.exe" "%1"') { throw 'No folder menu' }
+          foreach ($exe in "$dir\Keepers.exe", "dist\Keepers\Keepers.exe") { $p = Start-Process $exe -PassThru; Start-Sleep 5; if ($p.HasExited) { throw "$exe did not stay open" }; $p.Kill(); $p.WaitForExit() }
+          Start-Process "$dir\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 3
+          if ((Test-Path "$dir\Keepers.exe") -or (Test-Path 'HKCU:\Software\Classes\Directory\shell\Keepers')) { throw 'Uninstalling left something behind' }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/Keepers-*.*", if-no-files-found: error }
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: VERSION=${VERSION#v} mac/build.sh
+      - name: Package the disk image and the zip
+        run: |
+          mkdir -p dist image && cp -R mac/build/Keepers.app image/ && ln -s /Applications image/Applications
+          for i in 1 2 3; do hdiutil create -volname Keepers -srcfolder image -ov -format UDZO dist/Keepers-Mac.dmg && break; sleep 5; done
+          ditto -c -k --keepParent mac/build/Keepers.app dist/Keepers-Mac.zip
+      - name: Open the disk image and start the app from it
+        run: |
+          hdiutil attach dist/Keepers-Mac.dmg -mountpoint /tmp/k -nobrowse && cp -R /tmp/k/Keepers.app /tmp/ && hdiutil detach /tmp/k
+          codesign --verify --strict /tmp/Keepers.app && open /tmp/Keepers.app && sleep 6 && pgrep -x Keepers && pkill -x Keepers
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*, if-no-files-found: error }
+  publish:
+    needs: [windows, mac]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Publish with this version's part of the changelog
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          awk -v v="## ${VERSION#v}" 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md; test -s notes.md
+          gh release create "$VERSION" dist/* --title "Keepers ${VERSION#v}" --notes-file notes.md

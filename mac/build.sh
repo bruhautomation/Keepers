@@ -3,7 +3,7 @@
 #   ./build.sh        the app        ./build.sh test    the test runner
 set -euo pipefail
 cd "$(dirname "$0")"; mkdir -p build
-FLAGS=(-O -swift-version 5 -parse-as-library -framework AppKit -framework ImageIO)
+FLAGS=(-O -Xfrontend -warn-long-expression-type-checking=800 -swift-version 5 -parse-as-library -framework AppKit -framework ImageIO)
 SDK=$(xcrun --show-sdk-path)
 if [ "${1:-}" = test ]; then swiftc "${FLAGS[@]}" -D TESTS -sdk "$SDK" src/*.swift test/*.swift -o build/KeepersTest; echo "Built build/KeepersTest"; exit; fi
 VERSION=${VERSION:-1.0.0}; APP=build/Keepers.app; rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
