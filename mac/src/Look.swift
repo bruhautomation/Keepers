@@ -12,7 +12,10 @@ enum Look {
 }
 
 /// One shortcut: "← →" makes two key caps. Clicking it does the same as pressing the key.
-struct Hint { var keys: String, text: String, color: NSColor? = nil, run: (() -> Void)? = nil, first: (() -> Void)? = nil }     // with "← →", first belongs to the left-hand cap
+struct Hint {
+    var keys: String, text: String, color: NSColor?, run: (() -> Void)?, first: (() -> Void)?     // with "← →", first belongs to the left-hand cap
+    init(keys: String, text: String, color: NSColor? = nil, run: (() -> Void)? = nil) { self.keys = keys; self.text = text; self.color = color; self.run = run }
+}
 
 /// A view that draws itself and remembers which areas can be clicked. VoiceOver sees each area as a button.
 class Canvas: NSView {

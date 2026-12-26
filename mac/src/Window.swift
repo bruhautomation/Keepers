@@ -71,7 +71,7 @@ final class Main: NSObject, NSWindowDelegate {
         root.main = self; root.registerForDraggedTypes([.fileURL]); window.contentView = root; let lens = Lens(); leftPic.lens = lens; rightPic.lens = lens
         for v in [pic, info, foot, strip, head, grid, leftHead, leftPic, rightHead, rightPic, empty, bar, cover, toastView] as [NSView] { root.addSubview(v) }
         toastView.isHidden = true
-        info.draw = { [unowned self] in drawInfo($0) }; foot.draw = { [unowned self] in drawFoot($0) }; head.draw = { [unowned self] in drawHead($0) }; bar.draw = { [unowned self] c in _ = c.fill(c.bounds, Look.panel); c.fill(NSRect(x: 0, y: 0, width: c.bounds.width, height: 1), Look.line); c.hints(barHints, barSize, x: 8, y: 10, width: c.bounds.width - 16, gap: barSize * 1.6, center: true) }
+        info.draw = { [unowned self] in drawInfo($0) }; foot.draw = { [unowned self] in drawFoot($0) }; head.draw = { [unowned self] in drawHead($0) }; bar.draw = { [unowned self] c in c.fill(c.bounds, Look.panel); c.fill(NSRect(x: 0, y: 0, width: c.bounds.width, height: 1), Look.line); c.hints(barHints, barSize, x: 8, y: 10, width: c.bounds.width - 16, gap: barSize * 1.6, center: true) }
         leftHead.draw = { [unowned self] in drawPane($0, true) }; rightHead.draw = { [unowned self] in drawPane($0, false) }; leftHead.tapped = { [unowned self] in side(true) }; rightHead.tapped = { [unowned self] in side(false) }
         empty.draw = { [unowned self] c in c.write(Look.str(emptyText, 19, Look.dim), 0, 0, width: c.bounds.width) }; cover.draw = { [unowned self] in drawCover($0) }; cover.tapped = { [unowned self] in if covering == .help { uncover() } }
         leftPic.pressed = { [unowned self] in side(true) }; rightPic.pressed = { [unowned self] in side(false) }
@@ -227,7 +227,7 @@ final class Main: NSObject, NSWindowDelegate {
     private func showKeys() {
         guard let lib = lib else { return }; var l: [Hint] = []; let sel = target?.mark == .selected, undo = h("Delete", "Undo", "back"), x = view == .discarded ? "Put back" : view == .selected ? "Take out" : "Discard", xc: NSColor? = view == .all || view == .unselected ? Look.bad : nil, into = lib.photos.filter { $0.pending && $0.mark == .selected }.count, back = lib.pending - into
         let finish = h("F", into > 0 ? "Move \(into) to Selected" : back > 0 ? "Move \(back) back" : "Finish", "f"), dropX = view == .selected && !cullOn
-        func flip(_ t: String) -> Hint { Hint(keys: "← →", text: t, run: { [unowned self] in press("right") }, first: { [unowned self] in press("left") }) }
+        func flip(_ t: String) -> Hint { var h = Hint(keys: "← →", text: t) { [unowned self] in press("right") }; h.first = { [unowned self] in press("left") }; return h }
         if cullOn {
             let n = grid.items.filter { !spared.contains($0) }.count; if n > 0 && scan?.finished == true { l.append(h("Return", "Discard " + N(n), "enter", Look.bad)) }; if grid.items.indices.contains(grid.index) { l.append(h("Space", spared.contains(grid.items[grid.index]) ? "Discard it after all" : "Don't discard this", "space", Look.good)) }
             l += [h("–", "Find fewer", "-"), h("+", "Find more", "+"), h("Esc", "Cancel", "esc")]
