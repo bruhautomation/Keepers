@@ -7,7 +7,7 @@ permissions: { contents: write }
 concurrency: { group: "mac-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,7 @@ jobs:
           open -a "$PWD/mac/build/Keepers.app"; sleep 6; pgrep -x Keepers
           osascript -e 'tell application "Keepers" to quit' || pkill -x Keepers
   test:
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
