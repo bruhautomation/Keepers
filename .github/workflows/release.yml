@@ -1,4 +1,4 @@
-# Push a tag such as v1.0.0 to publish a release. Run it by hand to build everything without publishing.
+# Push a tag such as v1.0.0, or make a release with that tag on GitHub, to publish. Run it by hand to build everything without publishing.
 name: Release
 on:
   push: { tags: ['v*'] }
@@ -67,4 +67,10 @@ jobs:
         run: |
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           awk -v v="## ${VERSION#v}" 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md; test -s notes.md
-          gh release create "$VERSION" dist/* --title "Keepers ${VERSION#v}" --notes-file notes.md
+          # A release made by hand on GitHub gets the same files and notes.
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" dist/* --clobber
+            gh release edit "$VERSION" --title "Keepers ${VERSION#v}" --notes-file notes.md --draft=false --latest
+          else
+            gh release create "$VERSION" dist/* --title "Keepers ${VERSION#v}" --notes-file notes.md
+          fi
