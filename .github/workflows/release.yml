@@ -56,12 +56,15 @@ jobs:
     needs: version
     if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
     env: { VERSION: "${{ needs.version.outputs.version }}" }
-    runs-on: macos-15
+    runs-on: macos-15-intel     # builds for both kinds of Mac, and rarely has a queue
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: VERSION=${VERSION#v} mac/build.sh
+        run: |
+          VERSION=${VERSION#v} mac/build.sh; app=mac/build/Keepers.app
+          for a in arm64 x86_64; do lipo $app/Contents/MacOS/Keepers -verify_arch $a; codesign --verify --strict -a $a $app; done
+          test "$(defaults read "$PWD/$app/Contents/Info" CFBundleShortVersionString)" = "${VERSION#v}"
       - name: Package the disk image and the zip
         run: |
           mkdir -p dist image && cp -R mac/build/Keepers.app image/ && ln -s /Applications image/Applications

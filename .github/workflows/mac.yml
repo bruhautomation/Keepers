@@ -6,23 +6,17 @@ on:
 permissions: { contents: write }
 concurrency: { group: "mac-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  app:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build the app for both kinds of Mac
-        run: mac/build.sh && lipo -archs mac/build/Keepers.app/Contents/MacOS/Keepers && codesign --verify --strict mac/build/Keepers.app
-      - name: Start it and quit it
-        run: |
-          open -a "$PWD/mac/build/Keepers.app"; sleep 6; pgrep -x Keepers
-          osascript -e 'tell application "Keepers" to quit' || pkill -x Keepers
   test:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Build the app for both kinds of Mac, start it and quit it
+        run: |
+          mac/build.sh && lipo -archs mac/build/Keepers.app/Contents/MacOS/Keepers && codesign --verify --strict mac/build/Keepers.app
+          open -a "$PWD/mac/build/Keepers.app"; sleep 6; pgrep -x Keepers
+          osascript -e 'tell application "Keepers" to quit' || pkill -x Keepers
       - run: mac/build.sh test
       - name: Draw test photos
         run: python3 -m venv v && v/bin/pip -q install pillow && v/bin/python test/make_photos.py "$RUNNER_TEMP/set"
