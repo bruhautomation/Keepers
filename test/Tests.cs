@@ -23,7 +23,7 @@ namespace Keepers
         public static int Main(string[] a)
         {
             ThreadPool.SetMinThreads(16, 8);
-            if (a[0] == "lib") Lib(a[1]); else if (a[0] == "img") Img(a[1]); else if (a[0] == "ui") Ui(a[1], a[2]); else if (a[0] == "speed") { Files.PretendHardDrive = a.Length > 2; Speed(a[1]); }
+            if (a[0] == "lib") Lib(a[1]); else if (a[0] == "img") Img(a[1]); else if (a[0] == "ui") Ui(a[1], a[2]); else if (a[0] == "pictures") Pictures(a[1], a[2]); else if (a[0] == "speed") { Files.PretendHardDrive = a.Length > 2; Speed(a[1]); }
             Console.WriteLine(bad == 0 ? "PASS " + a[0] : bad + " FAILED in " + a[0]); return bad;
         }
 
@@ -87,7 +87,18 @@ namespace Keepers
         }
         static void Shot(Window w, string f)
         {
-            w.UpdateLayout(); Pump(150); var r = new RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, PixelFormats.Pbgra32); r.Render((Visual)w.Content); var e = new JpegBitmapEncoder { QualityLevel = 88 }; e.Frames.Add(BitmapFrame.Create(r)); using (var s = File.Create(f)) e.Save(s);
+            w.UpdateLayout(); Pump(150); var r = new RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, PixelFormats.Pbgra32); r.Render((Visual)w.Content); BitmapEncoder e = f.EndsWith(".png") ? (BitmapEncoder)new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = 88 }; e.Frames.Add(BitmapFrame.Create(r)); using (var s = File.Create(f)) e.Save(s);
+        }
+        /// Takes the pictures used in the README and on the website, from a folder of sample photos.
+        static void Pictures(string dir, string outDir)
+        {
+            var w = Win(); Action<Key> K = k => { w.Press(k, false, false, false); Pump(15); }; Action<Key> Sh = k => { w.Press(k, false, true, false); Pump(15); }; bool full = false; Func<Photo, bool> sharp = p => p == null || w.Loader.Get(p, out full) != null && full;
+            Action<string> snap = f => { Until(() => w.ToastMessage == null, 9000); Until(() => sharp(w.Cur) && sharp(w.LeftPhoto), 8000); Shot(w, Path.Combine(outDir, f + ".png")); };
+            w.Open(dir); Until(() => w.Scan.Finished, 90000); Pump(900); foreach (var p in w.List) Console.WriteLine("  {0} sharp {1:0.000} mean {2:0} {3}", p.Name, p.Quality.Sharp, p.Quality.Mean, Judge.Problem(p, Judge.Default));
+            Action<int> at = i => { K(Key.Home); for (int n = 0; n < i; n++) K(Key.Right); };
+            foreach (int i in new[] { 0, 7, 13, 19, 22 }) { at(i); K(Key.Space); } at(3); K(Key.D5); K(Key.Space); K(Key.Left); snap("photo");
+            at(3); K(Key.C); snap("compare"); K(Key.C); K(Key.B); K(Key.Right); K(Key.Space); snap("bad"); K(Key.Escape);
+            at(13); K(Key.D4); at(2); K(Key.G); for (int n = 0; n < 4; n++) Sh(Key.Right); snap("grid"); K(Key.Escape); K(Key.Escape); at(3); K(Key.F); snap("finish"); K(Key.Escape); K(Key.F1); snap("help");
         }
         static void Ui(string dir, string outDir)
         {
