@@ -53,7 +53,7 @@ final class Main: NSObject, NSWindowDelegate {
     private(set) var covering = Cover.start, gridOn = false, cullOn = false, pairOn = false; private var under = Cover.none
     private(set) var barHints: [Hint] = []
     private var leftActive = false, chrome = true, lastDir = 1, sortedAt = 0, saved = false, dirty = false, ticks = 0, level = Judge.standard, anchor = 0, spared: Set<Photo> = []
-    private var lastText = "", lastColor = Look.text, startNote = "", toastEnd = Date.distantPast, askTitle = "", askBody = "", askKeys: [Hint] = [], askThen: (() -> Void)?, leaving = false, timer: Timer?
+    private var lastText = "", lastColor = Look.text, startNote = "", toastEnd = Date.distantPast, askTitle = "", askBody = "", askKeys: [Hint] = [], askThen: (() -> Void)?, leaving = false, toldDiscard = false, timer: Timer?
     var forceClose = false
     var toastMessage: String? { toastView.isHidden ? nil : toastView.text }
     var cur: Photo? { list.indices.contains(index) ? list[index] : nil }
@@ -110,8 +110,8 @@ final class Main: NSObject, NSWindowDelegate {
     private func over(_ c: Cover) { under = covering == .start ? .start : .none; covering = c; toastView.isHidden = true; showInfo(); cover.needsDisplay = true }
     static let help: [[(String, String)]] = [
         [("Choosing", ""), ("Space", "Select, or unselect if it's already selected"), ("→", "Next photo"), ("←", "Previous photo"), ("X", "Discard"), ("Delete", "Undo, as often as you like"), ("⇧⌘Z", "Redo"), ("1–5", "Score (0 clears it)"), ("M", "Move on after scoring: on / off"), ("F", "Finish: move selected photos to the Selected folder")],
-        [("Showing", ""), ("Tab", "Flip between Selected and Not selected"), ("S", "Only selected"), ("N", "Only not selected"), ("A", "All photos"), ("R", "Discarded photos"), ("T", "Sort: oldest, newest, best score, name"), ("⇧1–5", "Only that score and up (⇧0: every score)"), ("B", "Find blurry and bad photos"), ("E", "Show the Selected folder in Finder")],
-        [("Looking", ""), ("C", "Compare two photos side by side"), ("↑ ↓", "In compare: switch between left and right"), ("Z", "Zoom to 100%, or click (drag to move)"), ("Home End", "First / last photo"), ("PgUp PgDn", "Jump ten photos"), ("H", "Hide everything but the photo"), ("⌃⌘F", "Full screen: on / off"), ("O", "Open another folder"), ("Esc", "Go back, up to the start screen")],
+        [("Showing", ""), ("Tab", "Flip between Selected and Not selected"), ("S", "Only selected"), ("N", "Only not selected"), ("A", "All photos except discarded"), ("R", "Discarded photos"), ("T", "Sort: oldest, newest, best score, name"), ("⇧1–5", "Only that score and up (⇧0: every score)"), ("B", "Find blurry and bad photos"), ("E", "Show the Selected folder in Finder")],
+        [("Looking", ""), ("C", "Compare two photos side by side"), ("↑ ↓", "In compare: switch between left and right"), ("Z", "Zoom to 100%, or click (drag to move)"), ("Home End", "First / last photo"), ("PgUp PgDn", "Jump ten photos"), ("H", "Hide everything but the photo"), ("⌃⌘F", "Full screen: on / off"), ("O", "Open another folder"), ("Esc", "Go back, up to the start screen (Q quits there)")],
         [("Many at once", ""), ("G", "Thumbnail grid"), ("⇧arrows", "Highlight a run of photos"), ("⌘click", "Highlight one more"), ("⇧click", "Highlight up to here"), ("Drag", "Highlight everything you drag across"), ("⌘A", "Highlight all"), ("Space", "Select them all (or unselect them)"), ("U", "Mark them all not selected"), ("X", "Discard them all")]]
     private func drawCover(_ c: Panel) {
         let W = c.bounds.width, H = c.bounds.height
@@ -119,19 +119,19 @@ final class Main: NSObject, NSWindowDelegate {
         case .none: break
         case .start:
             c.fill(c.bounds, Look.back); let w = min(640, W - 80), x = (W - w) / 2; var y = max(40, H / 2 - 210)
-            c.write(Look.str("Keepers", 46, bold: true), x, y); y += 60; y += c.write(Look.str("Pick the good photos from a folder. Nothing is ever deleted or overwritten.", 17, Look.dim), x, y, width: w).height + 28
+            c.write(Look.str("Keepers", 46, bold: true), x, y); y += 60; y += c.write(Look.str("Flip through a folder and select the good photos. When you finish, they move into a Selected folder inside it. Nothing is ever deleted.", 17, Look.dim), x, y, width: w).height + 28
             y += c.hint(Hint(keys: "O", text: "Open a folder", color: Look.good, run: { [unowned self] in browse() }), x, y, 20).height + 10
             y += c.write(Look.str("Or drop a folder anywhere on this screen.", 15, Look.dim), x, y).height + 24; if !startNote.isEmpty { y += c.write(Look.str(startNote, 15, Look.bad), x, y, width: w).height + 16 }
             for (i, r) in Settings.recent.enumerated() { y += c.hint(Hint(keys: "\(i + 1)", text: (r as NSString).abbreviatingWithTildeInPath, run: { [unowned self] in open(r) }), x, y, 15, width: w).height + 9 }
             var k: [Hint] = []; if lib != nil { k.append(h("Esc", "Back to your photos", "esc")) }; k.append(h("F1", "All shortcuts", "f1")); k.append(h("Q", "Quit", "q")); c.hints(k, 14, x: x, y: y + 18, width: w, gap: 26, center: false)
         case .help:
-            c.fill(c.bounds, Look.cover); let wide = W >= 1900, colW: CGFloat = 450, cols = wide ? 4 : 2, needW = CGFloat(cols) * colW, needH: CGFloat = wide ? 430 : 830, k = min(1, min((W - 40) / needW, (H - 40) / needH))
+            c.fill(c.bounds, Look.cover); let wide = W >= 1900, colW: CGFloat = 450, cols = wide ? 4 : 2, needW = CGFloat(cols) * colW, needH: CGFloat = wide ? 450 : 860, k = min(1, min((W - 40) / needW, (H - 40) / needH))
             NSGraphicsContext.saveGraphicsState(); let t = NSAffineTransform(); t.translateX(by: (W - needW * k) / 2, yBy: (H - needH * k) / 2); t.scale(by: k); t.concat()      // shrinks to fit a small window instead of being cut off
             for (i, col) in Main.help.enumerated() {
                 let x = CGFloat(i % cols) * colW + 16; var y = CGFloat(i / cols) * 425 + 4
                 for (j, l) in col.enumerated() { if j == 0 { c.write(Look.str(l.0, 21, bold: true), x, y); y += 40; continue }; var xx = x; for kk in l.0.split(separator: " ") { xx += c.cap(String(kk), xx, y, 14).width + 4 }; let z = c.write(Look.str(l.1, 15), x + 128, y + 3, width: colW - 160); y += max(37, z.height + 15) }
             }
-            NSGraphicsContext.restoreGraphicsState()
+            c.write(Look.str("Press any key to close", 15, Look.dim), 0, needH - 14, width: needW, center: true); NSGraphicsContext.restoreGraphicsState()
         case .ask:
             c.fill(c.bounds, Look.cover); let w = min(660, W - 80), x = (W - w) / 2; var y = H / 2 - 90; y += c.write(Look.str(askTitle, 25, bold: true), x, y, width: w).height + 10; y += c.write(Look.str(askBody, 16, Look.dim), x, y, width: w).height + 22; c.hints(askKeys, 16, x: x, y: y, width: w, gap: 26, center: false)
         }
@@ -151,7 +151,7 @@ final class Main: NSObject, NSWindowDelegate {
         // Opening a "Selected" folder made here: open its parent on the Selected view, so taking photos out and undo still work.
         var v = Show.all; let up = (path as NSString).deletingLastPathComponent; if (path as NSString).lastPathComponent.lowercased() == Library.selectedName.lowercased(), Library.hasState(up) { path = up; v = .selected }
         do {
-            let l = try Library(path, Settings.order); if l.photos.isEmpty { say("There are no photos in " + (path as NSString).abbreviatingWithTildeInPath + ". Folders inside it aren't searched."); return }
+            let l = try Library(path, Settings.order); if l.photos.isEmpty { say("No photos directly in " + (path as NSString).abbreviatingWithTildeInPath + ". Keepers doesn't look inside subfolders, so open the one with your photos."); return }
             closeLib(); lib = l; view = v; minScore = 0; saved = false; sortedAt = 0; Settings.add(l.folder); cullOn = false; gridOn = false; pairOn = false; leftActive = false; covering = .none; under = .none; lastText = ""; startNote = ""; at = at ?? l.lastPhoto
             list = l.inView(view, 0); if list.isEmpty { view = .all; list = l.inView(view, 0) }; index = list.isEmpty ? -1 : max(0, list.firstIndex { $0.name.lowercased() == at?.lowercased() } ?? 0)
             show(1); let s = Scanner(l.photos, from: cur?.place ?? 0); s.updated = { [weak self] in DispatchQueue.main.async { self?.dirty = true } }; scan = s; s.start()
@@ -202,53 +202,62 @@ final class Main: NSObject, NSWindowDelegate {
             let on = view.rawValue == i, col = i == 1 ? Look.good : i == 3 ? Look.bad : Look.text, r = NSRect(x: 0, y: y, width: w, height: 37); if on { c.fill(r, Look.raised, 7); c.frame(r, col, 2, 7) }
             let k = c.cap(Main.viewKeys[i], 7, y + 6, 14); c.write(Look.str(Main.viewNames[i], 15, on ? col : Look.text, bold: on), 7 + k.width + 9, y + 9); c.write(Look.str("\(n[i])", 15, on ? col : Look.dim, bold: on), 0, y + 9, width: w - 10, right: true); let key = Main.viewKeys[i].lowercased(); c.tap(r, "\(Main.viewNames[i]), \(n[i]) photos") { [unowned self] in press(key) }; y += 39
         }
+        if cullOn { c.fill(NSRect(x: 0, y: 28, width: w, height: y - 28), Look.c(11, 11, 12, 0.6)); c.areas = []; return }     // the bad-photo finder has its own list
         y += 10; let k = c.cap("T", 7, y, 14); c.write(Look.str(Main.orderNames[l.order.rawValue], 15), 7 + k.width + 9, y + 3); c.tap(NSRect(x: 0, y: y - 4, width: w, height: 33), "Sort: " + Main.orderNames[l.order.rawValue]) { [unowned self] in press("t") }; y += 36
         if minScore > 0 { c.write(Look.str("Only \(minScore)★" + (minScore < 5 ? " and up" : ""), 15, Look.star), 8, y); y += 24 }
-        guard let p = cur else { return }; y += 14; c.pill(p, NSRect(x: 0, y: y, width: w, height: 37)) { [unowned self] in toggle() }; y += 50
-        let a = c.write(Look.str("\(index + 1)", 32), 6, y); c.write(Look.str("of \(list.count)", 15, Look.dim), 6 + a.width + 9, y + 16); y += 44; c.write(Look.str(String(repeating: "★", count: p.score), 23, Look.star), 5, y); let sw = Look.str(String(repeating: "★", count: p.score), 23).size().width; c.write(Look.str(String(repeating: "★", count: 5 - p.score), 23, Look.line), 5 + sw, y); y += 36
-        c.write(Look.str(p.name, 15, bold: true, clip: true), 6, y, width: w - 8, height: 20); y += 22; y += c.write(Look.str(detail(p, "\n") + (p.hasRaw ? "\nHas a RAW file too" : ""), 14, Look.dim), 6, y, width: w - 8).height + 8; if let b = Judge.problem(p, Judge.standard) { c.write(Look.str(b == "Blurry" ? "Looks blurry" : b, 15, Look.bad), 6, y) }
+        guard let p = cur else { return }; y += 14; c.pill(p, NSRect(x: 0, y: y, width: w, height: 37)) { [unowned self] in pillClick() }; y += 50
+        let a = c.write(Look.str("\(index + 1)", 32), 6, y); c.write(Look.str("of \(list.count)", 15, Look.dim), 6 + a.width + 9, y + 16); y += 44; c.write(Look.str(String(repeating: "★", count: p.score), 23, Look.star), 5, y); let sw = Look.str(String(repeating: "★", count: p.score), 23).size().width; c.write(Look.str(String(repeating: "★", count: 5 - p.score), 23, Look.faint), 5 + sw, y); let one = Look.str("★★★★★", 23).size().width / 5
+        for n in 1...5 { c.tap(NSRect(x: 5 + CGFloat(n - 1) * one, y: y, width: one, height: 30), "Score \(n)") { [unowned self] in setScore(target?.score == n ? 0 : n) } }; y += 36
+        c.write(Look.str(p.name, 15, bold: true, clip: true), 6, y, width: w - 8, height: 20); y += 22; y += c.write(Look.str(detail(p, "\n") + (p.hasRaw ? "\nIts RAW file stays in the folder" : ""), 14, Look.dim), 6, y, width: w - 8).height + 8; if let b = Judge.problem(p, Judge.standard) { c.write(Look.str(b == "Blurry" ? "Looks blurry" : b, 15, Look.bad), 6, y) }
     }
     private func drawFoot(_ c: Panel) {
         var s = NSAttributedString(); if let l = lib, let sc = scan { let n = l.pending; s = Look.str([n > 0 ? "\(n) to move when you finish" : "", sc.finished ? "" : "Checking for blur: \(sc.done) of \(sc.total)"].filter { !$0.isEmpty }.joined(separator: "\n"), 13, Look.dim) }
-        let w = c.bounds.width, h = s.length == 0 ? 0 : s.size().height; c.write(s, 0, c.bounds.height - h); let t = Look.str(lastText, 14, lastColor), th = t.boundingRect(with: NSSize(width: w, height: 40), options: [.usesLineFragmentOrigin]).height; c.write(t, 0, max(0, c.bounds.height - h - ceil(th) - 7), width: w, height: 40)
+        let w = c.bounds.width, h = s.length == 0 ? 0 : s.size().height; c.write(s, 0, c.bounds.height - h); let t = Look.str(lastText, 16, lastColor), th = t.boundingRect(with: NSSize(width: w, height: 40), options: [.usesLineFragmentOrigin]).height; c.write(t, 0, max(0, c.bounds.height - h - ceil(th) - 7), width: w, height: 40)
     }
     private func drawPane(_ c: Panel, _ left: Bool) {
         let p = left ? leftPhoto : cur, on = left == leftActive, w = c.bounds.width; c.fill(c.bounds, on ? Look.raised : Look.back); c.fill(NSRect(x: 0, y: 58 - (on ? 3 : 1), width: w, height: on ? 3 : 1), on ? Look.text : Look.line); guard let p = p else { return }
-        c.pill(p, NSRect(x: 12, y: 10, width: 140, height: 36)) { [unowned self] in side(left); toggle() }; var x: CGFloat = 168
+        c.pill(p, NSRect(x: 12, y: 10, width: 140, height: 36)) { [unowned self] in side(left); pillClick() }; var x: CGFloat = 168
         x += c.hint(on ? Hint(keys: "Space", text: p.mark == .selected ? "Unselect" : "Select") { [unowned self] in toggle() } : Hint(keys: "↑", text: "Switch to this one") { [unowned self] in side(left) }, x, 15, 13).width + 16; x += c.write(Look.str(String(repeating: "★", count: p.score), 18, Look.star), x, 17).width + 12
-        if w - x > 60 { c.write(Look.str(p.name + "    " + detail(p, "    "), 14, Look.dim, clip: true), x, 20, width: w - x - 12, right: true, height: 18) }
+        let s = NSMutableAttributedString(); if let b = Judge.problem(p, Judge.standard) { s.append(Look.str((b == "Blurry" ? "Looks blurry" : b) + "    ", 14, Look.bad, clip: true)) }
+        let rest = detail(p, "    ", date: false) + "    \(p.name)    \(left ? index : index + 1) of \(list.count)"; s.append(Look.str(rest, 14, Look.dim, clip: true)); if w - x > 60 { c.write(s, x, 20, width: w - x - 12, right: true, height: 18) }
     }
 
     /// The bar along the bottom always lists what the keys do right now.
     private func h(_ keys: String, _ text: String, _ k: String, _ c: NSColor? = nil) -> Hint { Hint(keys: keys, text: text, color: c) { [unowned self] in press(k) } }
     private func showKeys() {
-        if lib == nil { return }; var l: [Hint] = []; let sel = target?.mark == .selected, undo = h("Delete", "Undo", "back"), x = view == .discarded ? "Put back" : view == .selected ? "Take out" : "Discard"
+        guard let lib = lib else { return }; var l: [Hint] = []; let sel = target?.mark == .selected, undo = h("Delete", "Undo", "back"), x = view == .discarded ? "Put back" : view == .selected ? "Take out" : "Discard", xc: NSColor? = view == .all || view == .unselected ? Look.bad : nil, into = lib.photos.filter { $0.pending && $0.mark == .selected }.count, back = lib.pending - into
+        let finish = h("F", into > 0 ? "Move \(into) to Selected" : back > 0 ? "Move \(back) back" : "Finish", "f"), dropX = view == .selected && !cullOn
+        func flip(_ t: String) -> Hint { Hint(keys: "← →", text: t, run: { [unowned self] in press("right") }, first: { [unowned self] in press("left") }) }
         if cullOn {
-            let n = grid.items.filter { !spared.contains($0) }.count; if n > 0 { l.append(h("Return", "Discard " + (n == 1 ? "this photo" : "these \(n)"), "enter", Look.bad)) }; if grid.items.indices.contains(grid.index) { l.append(h("Space", spared.contains(grid.items[grid.index]) ? "Don't keep" : "Keep this one", "space", Look.good)) }
+            let n = grid.items.filter { !spared.contains($0) }.count; if n > 0 && scan?.finished == true { l.append(h("Return", "Discard " + N(n), "enter", Look.bad)) }; if grid.items.indices.contains(grid.index) { l.append(h("Space", spared.contains(grid.items[grid.index]) ? "Discard it after all" : "Don't discard this", "space", Look.good)) }
             l += [h("–", "Find fewer", "-"), h("+", "Find more", "+"), h("Esc", "Cancel", "esc")]
         } else if gridOn && !grid.marked.isEmpty {
-            let n = grid.marked.count, all = grid.marked.allSatisfy { $0.mark == .selected }; l.append(h("Space", (all ? "Unselect " : "Select ") + "\(n)", "space", Look.good)); if !all { l.append(h("U", "Mark \(n) not selected", "u")) }; l += [h("X", "\(x) \(n)", "x", Look.bad), Hint(keys: "1–5", text: "Score \(n)"), undo, h("Esc", "Clear highlight", "esc")]
+            let n = grid.marked.count, all = grid.marked.allSatisfy { $0.mark == .selected }; l.append(h("Space", (all ? "Unselect " : "Select ") + "\(n)", "space", Look.good)); if !all { l.append(h("U", "Mark \(n) not selected", "u")) }; l += [h("X", "\(x) \(n)", "x", xc), Hint(keys: "1–5", text: "Score \(n)"), undo, h("Esc", "Clear highlight", "esc")]
         } else if gridOn {
-            l = [h("Space", sel ? "Unselect" : "Select", "space", Look.good), h("X", x, "x", Look.bad), undo, Hint(keys: "⇧ ← →", text: "or drag: highlight many"), Hint(keys: "⌘A", text: "Highlight all") { [unowned self] in highlightAll() }, h("Return", "Open", "enter"), h("Tab", "Selected / not", "tab"), h("F", "Finish", "f"), h("G", "Close grid", "g"), h("F1", "All keys", "f1")]
+            l = [h("Space", sel ? "Unselect" : "Select, then next", "space", Look.good), h("X", x, "x", xc), undo, Hint(keys: "⇧ ← →", text: "or drag: highlight many"), Hint(keys: "⌘A", text: "Highlight all") { [unowned self] in highlightAll() }, h("Return", "Open", "enter"), h("Tab", "Selected / not", "tab"), finish, h("G", "Close grid", "g"), h("F1", "All keys", "f1")]
         } else if pairOn {
-            let w = leftActive ? " left" : " right"; l = [h("← →", "Flip pages", "right"), h("↑ ↓", "Switch side", "up"), h("Space", (sel ? "Unselect" : "Select") + w, "space", Look.good), h("X", x + w, "x", Look.bad), undo, Hint(keys: "1–5", text: "Score" + w), h("Z", zoomed ? "Zoom out" : "Zoom both", "z"), h("Tab", "Selected / not", "tab"), h("C", "Close compare", "c"), h("F1", "All keys", "f1")]
+            let w = leftActive ? " left" : " right"; l = [flip("Flip pages"), h("↑ ↓", "Switch side", "up"), h("Space", (sel ? "Unselect" : "Select") + w, "space", Look.good), h("X", x + w, "x", xc), undo, Hint(keys: "1–5", text: "Score" + w), h("Z", zoomed ? "Zoom out" : "Zoom both", "z"), h("Tab", "Selected / not", "tab"), h("C", "Close compare", "c"), h("F1", "All keys", "f1")]
         } else {
-            l = [h("Space", sel ? "Unselect" : "Select", "space", Look.good), h("X", x, "x", Look.bad), undo, h("← →", "Flip", "right"), Hint(keys: "1–5", text: "Score"), h("Tab", "Selected / not", "tab"), h("C", "Compare", "c"), h("G", "Grid", "g"), h("Z", zoomed ? "Zoom out" : "Zoom", "z"), h("B", "Find bad", "b"), h("F", "Finish", "f"), h("F1", "All keys", "f1")]
+            l = [h("Space", sel ? "Unselect" : "Select, then next", "space", Look.good), h("X", x, "x", xc), undo, flip("Flip"), Hint(keys: "1–5", text: "Score"), h("Tab", "Selected / not", "tab"), h("C", "Compare", "c"), h("G", "Grid", "g"), h("Z", zoomed ? "Zoom out" : "Zoom", "z"), h("B", "Find bad", "b"), finish, h("F1", "All keys", "f1"), h("Esc", "Menu", "esc")]
         }
+        if dropX { l.removeAll { $0.keys == "X" } }
         let same = l.map { $0.keys + $0.text } == barHints.map { $0.keys + $0.text }; barHints = l; if !same { let H = bar.frame.height, need = chrome ? bar.hints(l, barSize, x: 8, y: 0, width: root.bounds.width - 16, gap: barSize * 1.6, center: true, draw: false) + 20 : 0; if H != need { arrange() }; bar.needsDisplay = true }
     }
 
     // ---- choosing ----
 
-    private func done(_ s: Step) { lastText = s.text; lastColor = Look.text; dirty = true; if !chrome || pairOn || zoomed { toast(s.text, 1.2) } }
+    private func done(_ s: Step) { let sel = s.changes.allSatisfy { $0.m1 == .selected && $0.m0 != .selected }; lastText = (sel ? "✓ " : "") + s.text; lastColor = sel ? Look.good : Look.text; dirty = true; if !chrome || pairOn || zoomed { toast(s.text, 1.2) } }
     private func N(_ n: Int) -> String { "\(n) photo" + (n == 1 ? "" : "s") }
     private var batch: [Photo]? { gridOn && !grid.marked.isEmpty ? list.filter(grid.marked.contains) : nil }
     /// Space: selected or not, back and forth. Selecting moves on to the next photo; unselecting stays so you can see it.
     func toggle() { if let b = batch { setMark(b.allSatisfy { $0.mark == .selected } ? .none : .selected) } else if let t = target { setMark(t.mark == .selected ? .none : .selected) } }
+    /// The state button: a discarded photo goes back, anything else toggles.
+    private func pillClick() { if target?.mark == .discarded { setMark(.none) } else { toggle() } }
     private func setMark(_ m: Mark) {
         guard let l = lib, let t = target else { return }; let b = batch, verb = m == .selected ? "Selected " : m == .discarded ? "Discarded " : view == .discarded ? "Put back " : "Unselected "
         if let s = l.apply(b ?? [t], m, nil, view, b?.first ?? t, "") { s.text = verb + (b != nil ? N(s.changes.count) : t.name); done(s); if b != nil { toast(s.text + ". Delete undoes it.", 3) } }
         if b != nil { grid.marked = []; settle(cur); return }
+        if m == .discarded && !toldDiscard { toldDiscard = true; toast("Discarded: hidden, not deleted. R shows it, Delete undoes it.", 4) }
         let end = index == list.count - 1; if Library.shows(view, t) { if m == .selected && !pairOn { go(index + 1, 1) } else { show(lastDir) }; return }
         // It left this view. The next photo slides into its place; in a comparison the other photo ends up on the left, facing a new one.
         leftActive = false; lastDir = 1; rebuild(nil); if end && !list.isEmpty { toast("That was the last photo.", 2.5) }
@@ -260,7 +269,8 @@ final class Main: NSObject, NSWindowDelegate {
     func undo(redo: Bool) {
         guard let l = lib, covering == .none, !cullOn else { return }; guard let s = redo ? l.redo() : l.undo() else { toast(redo ? "Nothing to redo." : "Nothing to undo.", 1.5); return }
         if let at = s.at, !(Library.shows(view, at) && at.score >= minScore) { if at.score < minScore { minScore = 0 }; if !Library.shows(view, at) && !redo { view = Library.shows(s.view, at) ? s.view : .all } }
-        leftActive = false; settle(s.at); lastText = (redo ? "Redid: " : "Undid: ") + s.text; lastColor = Look.star; toast(lastText, 1.6)
+        leftActive = false; settle(s.at); lastText = (redo ? "Redid: " : "Undid: ") + s.text; lastColor = Look.star; let wait = s.changes.filter { $0.p.inSelected && $0.p.pending }.count
+        toast(lastText + (wait > 0 ? ". Press F to move \(wait == 1 ? "it" : "them") back." : ""), wait > 0 ? 4 : 1.6)
     }
     func highlightAll() { if lib == nil || covering != .none || cullOn { return }; if !gridOn { showGrid(true) }; markRange(0, list.count - 1); show(lastDir) }
 
@@ -279,7 +289,7 @@ final class Main: NSObject, NSWindowDelegate {
     private func markRange(_ a: Int, _ b: Int) { grid.marked = Set(list.indices.filter { $0 >= min(a, b) && $0 <= max(a, b) }.map { list[$0] }) }
     private func gridClick(_ i: Int, _ cmd: Bool, _ shift: Bool, _ twice: Bool) {
         if cullOn { setGridIndex(i); if twice { toggleSpare() }; return }; if twice { go(i, 1); showGrid(false); return }
-        if cmd { if grid.marked.remove(list[i]) == nil { grid.marked.insert(list[i]) }; anchor = i } else if shift { if grid.marked.isEmpty { anchor = index }; markRange(anchor, i) } else { grid.marked = []; anchor = i }
+        if cmd { if grid.marked.isEmpty && i != index, let c = cur { grid.marked.insert(c) }; if grid.marked.remove(list[i]) == nil { grid.marked.insert(list[i]) }; anchor = i } else if shift { if grid.marked.isEmpty { anchor = index }; markRange(anchor, i) } else { grid.marked = []; anchor = i }
         setGridIndex(i)
     }
     private func drawHead(_ c: Panel) {
@@ -298,6 +308,7 @@ final class Main: NSObject, NSWindowDelegate {
     }
     private func openCull() { if pairOn { setPair(false) }; cullOn = true; gridOn = true; pic.lens.zoomed = false; spared = []; grid.marked = []; level = Judge.standard; grid.items = []; grid.index = 0; grid.spared = spared; grid.tagFor = { [unowned self] in Judge.problem($0, level) }; showInfo(); fillCull() }
     private func closeCull(_ discard: Bool) {
+        if discard, let s = scan, !s.finished { toast("Still checking \(s.done) of \(s.total). You can discard when it's done.", 3); return }      // the list is still moving
         let bad = grid.items.filter { !spared.contains($0) }, at = cur; cullOn = false; showGrid(false); guard discard, !bad.isEmpty, let s = lib!.apply(bad, .discarded, nil, view, at, "Discarded \(bad.count) bad photo" + (bad.count == 1 ? "" : "s")) else { return }
         done(s); settle(at); toast(s.text + ". Delete undoes it.", 4)
     }
@@ -307,16 +318,18 @@ final class Main: NSObject, NSWindowDelegate {
 
     private func finish(_ then: (() -> Void)?, _ leavingText: String?) {
         guard let l = lib else { return }; let into = l.photos.filter { $0.pending && $0.mark == .selected }.count, back = l.pending - into, stay = l.photos.filter { $0.mark != .selected }.count, place = (l.folder as NSString).lastPathComponent
-        askTitle = into > 0 ? "Move \(N(into)) to the Selected folder?" : "Move \(N(back)) back out of Selected?"
-        askBody = (into > 0 && back > 0 ? "\(N(back)) you took out will move back. " : "") + "Selected is a folder inside \(place). The other \(N(stay)) stay in \(place), including blurry and discarded ones." + (leavingText.map { " If you \($0) without moving, your picks are remembered." } ?? "")
-        askKeys = [h("Return", "Move", "enter", Look.good)]; if let t = leavingText { askKeys.append(h("N", t.prefix(1).uppercased() + t.dropFirst() + " without moving", "n")) }; askKeys.append(h("Esc", "Cancel", "esc")); askThen = then; over(.ask)
+        let raws = l.photos.filter { $0.pending && $0.mark == .selected && $0.hasRaw }.count; askTitle = (into > 0 ? "Move \(N(into)) to the Selected folder" : "Move \(N(back)) back out of Selected") + (leavingText.map { " before you \($0)?" } ?? "?")
+        askBody = into > 0 && back > 0 ? "\(N(back)) you took out will move back. " : ""; askBody += "Selected is a folder inside \(place). The other \(N(stay)) stay in \(place), including blurry and discarded ones."
+        if raws > 0 { let which = raws == into ? "these" : "\(raws) of these"; askBody += " Only the JPGs move: the RAW files of \(which) stay in \(place)." }; if let t = leavingText { askBody += " If you \(t) without moving, your picks are remembered." }
+        askKeys = [h("Return", leavingText.map { "Move, then " + $0.replacingOccurrences(of: " another folder", with: "") } ?? "Move", "enter", Look.good)]; if let t = leavingText { askKeys.append(h("N", t.prefix(1).uppercased() + t.dropFirst() + " without moving", "n")) }; askKeys.append(h("Esc", "Cancel", "esc")); askThen = then; over(.ask)
     }
     /// Runs `then`, first asking about selected photos that haven't been moved yet.
     private func unmoved(_ leaving: String, _ then: @escaping () -> Void) { if covering == .ask { return }; if lib == nil || lib!.pending == 0 { then() } else { finish(then, leaving) } }
     private func askKey(_ k: String) {
         let then = askThen; if k == "esc" { uncover(); if leaving { leaving = false; NSApp.reply(toApplicationShouldTerminate: false) }; return }; if k == "n", let t = then { uncover(); t(); return }; if k != "enter" { return }
         uncover(); let r = lib!.finish(); showInfo(); dirty = true; if let e = r.error { if leaving { leaving = false; NSApp.reply(toApplicationShouldTerminate: false) }; if covering == .start { covering = .none; showInfo() }; toast(e, 12); return }
-        if let t = then { t() } else { toast((r.moved > 0 ? "Moved \(N(r.moved)) to Selected. " : "") + (r.back > 0 ? "Moved \(N(r.back)) back. " : "") + "Press E to open the folder.", 6) }
+        if let t = then { t(); return }; let did = (r.moved > 0 ? "Moved \(N(r.moved)) to Selected. " : "") + (r.back > 0 ? "Moved \(N(r.back)) back. " : ""); lastText = did.trimmingCharacters(in: .whitespaces); lastColor = Look.good; showKeys()
+        toast(did + (r.moved > 0 ? "E opens the folder. To put one back, unselect it and press F." : ""), 7)
     }
     /// Quitting: asks first when picks haven't been moved. Returns true if it is fine to quit right now.
     func canQuit() -> Bool {
@@ -369,10 +382,10 @@ final class Main: NSObject, NSWindowDelegate {
         case "enter": if gridOn { showGrid(false) }
         case "b": openCull()
         case "m": Settings.advance.toggle(); Settings.save(); toast(Settings.advance ? "Scoring now moves to the next photo." : "Scoring now stays on the photo.", 2.5)
-        case "h": chrome.toggle(); arrange(); show(lastDir)
+        case "h": chrome.toggle(); arrange(); show(lastDir); if !chrome { toast("Everything else is hidden. Press H to bring it back.", 4) }
         case "f": if l.pending > 0 { finish(nil, nil) } else { toast(l.count(.selected) > 0 ? "Everything you selected is already in the Selected folder. Press E to open it." : "Nothing selected yet. Press Space on the photos you like.", 3.5) }
         case "e": if FileManager.default.fileExists(atPath: l.selectedFolder) { NSWorkspace.shared.open(URL(fileURLWithPath: l.selectedFolder)) } else { toast("There's no Selected folder yet. Press F to move your selected photos into it.", 3) }
-        case "esc": if zoomed { (pairOn ? rightPic : pic).toggleZoom(nil) } else if !grid.marked.isEmpty { grid.marked = []; show(lastDir) } else if pairOn { setPair(false) } else if gridOn { showGrid(false) } else if view != .all { setView(.all) } else { showStart() }
+        case "esc": if !chrome { press("h") } else if zoomed { (pairOn ? rightPic : pic).toggleZoom(nil) } else if !grid.marked.isEmpty { grid.marked = []; show(lastDir) } else if pairOn { setPair(false) } else if gridOn { showGrid(false) } else if view != .all { setView(.all) } else { showStart() }
         default: break
         }
     }

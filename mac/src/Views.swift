@@ -12,17 +12,17 @@ extension Canvas {
         let w = min(cell.width, cell.height * ar), h = w / ar, r = NSRect(x: (cell.midX - w / 2).rounded(), y: (cell.midY - h / 2).rounded(), width: w.rounded(), height: h.rounded())
         if let i = i { drawImage(i, r) } else { fill(r, Look.panel); if p.failed { write(Look.str("Can't open", 12, Look.dim), r.minX + 8, r.minY + 8) } }
         if faded { fill(r, Look.shade) }; if marked { fill(r, Look.blueTint) }
-        if p.mark == .selected { frame(r, Look.good, 3) }
+        if p.mark == .selected { frame(r, Look.good, 3); frame(r.insetBy(dx: 3, dy: 3), Look.back, 1) }      // the dark line keeps the frame visible on white photos
         if p.mark != .none {
-            let sel = p.mark == .selected, c = NSPoint(x: r.maxX - 16, y: r.minY + 16); (sel ? Look.good : Look.bad).setFill(); NSBezierPath(ovalIn: NSRect(x: c.x - 11, y: c.y - 11, width: 22, height: 22)).fill()
+            let sel = p.mark == .selected, c = NSPoint(x: r.maxX - 16, y: r.minY + 16); Look.back.setFill(); NSBezierPath(ovalIn: NSRect(x: c.x - 12.5, y: c.y - 12.5, width: 25, height: 25)).fill(); (sel ? Look.good : Look.bad).setFill(); NSBezierPath(ovalIn: NSRect(x: c.x - 11, y: c.y - 11, width: 22, height: 22)).fill()
             let b = NSBezierPath(); b.lineWidth = 2; b.lineCapStyle = .round
             if sel { b.move(to: NSPoint(x: c.x - 4, y: c.y)); b.line(to: NSPoint(x: c.x - 1, y: c.y + 3)); b.line(to: NSPoint(x: c.x + 4, y: c.y - 3)) } else { b.move(to: NSPoint(x: c.x - 3, y: c.y - 3)); b.line(to: NSPoint(x: c.x + 3, y: c.y + 3)); b.move(to: NSPoint(x: c.x - 3, y: c.y + 3)); b.line(to: NSPoint(x: c.x + 3, y: c.y - 3)) }
             Look.back.setStroke(); b.stroke()
         }
         if let f = tag ?? (p.score > 0 ? String(repeating: "★", count: p.score) : nil) {
-            let t = Look.str(f, 14, tag != nil ? Look.text : Look.star, bold: true), z = t.size(); fill(NSRect(x: r.minX, y: r.maxY - z.height - 6, width: min(r.width, z.width + 12), height: z.height + 6), Look.shade); t.draw(at: NSPoint(x: r.minX + 6, y: r.maxY - z.height - 3))
+            let t = Look.str(f, 14, tag != nil ? Look.text : Look.star, bold: true), z = t.size(); fill(NSRect(x: r.minX, y: r.maxY - z.height - 6, width: min(r.width, z.width + 12), height: z.height + 6), Look.plate); t.draw(at: NSPoint(x: r.minX + 6, y: r.maxY - z.height - 3))
         }
-        if marked { frame(r, Look.blue, 4) }; if current { frame(r.insetBy(dx: -5, dy: -5), Look.text, 2.5) }
+        if marked { frame(r, Look.blue, 4); frame(r.insetBy(dx: 4, dy: 4), Look.back, 1) }; if current { frame(r.insetBy(dx: -5, dy: -5), Look.text, 2.5) }
     }
 }
 

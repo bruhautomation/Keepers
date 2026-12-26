@@ -18,7 +18,7 @@ enum WallClock {
     static func formatter(_ f: String) -> DateFormatter {
         let d = DateFormatter(); d.locale = Locale(identifier: "en_US_POSIX"); d.timeZone = TimeZone(identifier: "UTC"); d.dateFormat = f; return d
     }
-    static let exif = formatter("yyyy:MM:dd HH:mm:ss"), shown = formatter("MMM d, h:mm:ss a")
+    static let exif = formatter("yyyy:MM:dd HH:mm:ss"), shown = formatter("MMM d, h:mm:ss a"), time = formatter("h:mm:ss a")
     static let lock = NSLock()
     static func parse(_ s: String) -> Date? { lock.lock(); defer { lock.unlock() }; return exif.date(from: s) }
     static func from(file d: Date) -> Date { d.addingTimeInterval(Double(TimeZone.current.secondsFromGMT(for: d))) }
@@ -109,7 +109,7 @@ enum Imaging {
         let g = bytes(), a = bytes(), hi = bytes(), lo = bytes(); defer { g.deallocate(); a.deallocate(); hi.deallocate(); lo.deallocate() }
         var hist = [Int](repeating: 0, count: 256), sum = 0
         hist.withUnsafeMutableBufferPointer { hs in
-            for i in 0..<n { let p = px[i]; let v = Int(((p & 255) &* 29 &+ (p >> 8 & 255) &* 150 &+ (p >> 16 & 255) &* 77) >> 8); g[i] = UInt8(v); hs[v] += 1; sum += v }
+            for i in 0..<n { let p = px[i], blue: UInt32 = (p & 255) &* 29, green: UInt32 = ((p >> 8) & 255) &* 150, red: UInt32 = ((p >> 16) & 255) &* 77, v = Int((blue &+ green &+ red) >> 8); g[i] = UInt8(v); hs[v] += 1; sum += v }
         }
         q.mean = Double(sum) / Double(n); q.clip = Double(hist[251...255].reduce(0, +)) / Double(n)
         var t = 255, seen = 0; while t > 0 { seen += hist[t]; if seen >= n / 100 { break }; t -= 1 }; q.p99 = Double(t)
@@ -119,8 +119,8 @@ enum Imaging {
         for y in 1..<(h - 1) {
             let r = g + y * w, u = r - w, d = r + w, o = a + y * w
             for x in 1..<(w - 1) {
-                let corners = Int(u[x - 1]) &+ Int(u[x + 1]) &+ Int(d[x - 1]) &+ Int(d[x + 1]), sides = Int(u[x]) &+ Int(d[x]) &+ Int(r[x - 1]) &+ Int(r[x + 1])
-                o[x] = UInt8(truncatingIfNeeded: (corners &+ 2 &* sides &+ 4 &* Int(r[x]) &+ 8) >> 4)
+                let c1 = Int(u[x - 1]) &+ Int(u[x + 1]), c2 = Int(d[x - 1]) &+ Int(d[x + 1]), s1 = Int(u[x]) &+ Int(d[x]), s2 = Int(r[x - 1]) &+ Int(r[x + 1]), sides: Int = (s1 &+ s2) &* 2, mid: Int = Int(r[x]) &* 4
+                let all: Int = c1 &+ c2 &+ sides &+ mid &+ 8; o[x] = UInt8(truncatingIfNeeded: all >> 4)
             }
         }
         window9(a, hi, w, h, max: true); window9(a, lo, w, h, max: false)
@@ -136,9 +136,9 @@ enum Imaging {
                     for x in x0..<x1 {
                         let R = Int(hh[x]) &- Int(ll[x]); if R <= 24 { continue }
                         let ul = Int(u[x - 1]), ur = Int(u[x + 1]), dl = Int(d[x - 1]), dr = Int(d[x + 1])
-                        let gx = (ur &+ 2 &* Int(r[x + 1]) &+ dr) &- (ul &+ 2 &* Int(r[x - 1]) &+ dl)
-                        let gy = (dl &+ 2 &* Int(d[x]) &+ dr) &- (ul &+ 2 &* Int(u[x]) &+ ur)
-                        bn[min(511, Int(Double(gx &* gx &+ gy &* gy).squareRoot() * 128 / Double(R)))] += 1; cnt += 1
+                        let rt = Int(r[x + 1]) &* 2, lt = Int(r[x - 1]) &* 2, up = Int(u[x]) &* 2, dn = Int(d[x]) &* 2
+                        let gx: Int = (ur &+ rt &+ dr) &- (ul &+ lt &+ dl), gy: Int = (dl &+ dn &+ dr) &- (ul &+ up &+ ur), sq: Int = gx &* gx &+ gy &* gy
+                        let slope = Int(Double(sq).squareRoot() * 128.0 / Double(R)); bn[slope > 511 ? 511 : slope] += 1; cnt += 1
                     }
                 }
             }

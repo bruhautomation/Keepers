@@ -4,7 +4,7 @@ import AppKit
 enum Look {
     static func c(_ r: Int, _ g: Int, _ b: Int, _ a: CGFloat = 1) -> NSColor { NSColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: a) }
     static let back = c(0x0B, 0x0B, 0x0C), panel = c(0x19, 0x19, 0x1B), line = c(0x33, 0x33, 0x36), text = c(0xEC, 0xEC, 0xEE), dim = c(0xBE, 0xBE, 0xC4), good = c(0x5B, 0xD0, 0x8A), bad = c(0xF0, 0x6E, 0x5A)
-    static let star = c(0xF4, 0xBC, 0x4E), cap = c(0xF1, 0xF1, 0xF3), capEdge = c(0xA9, 0xA9, 0xB0), ink = c(0x14, 0x14, 0x16), raised = c(0x26, 0x26, 0x29), blue = c(0x5A, 0xA9, 0xFF), blueTint = c(0x3C, 0x8C, 0xF0, 0.19), shade = c(11, 11, 12, 0.67), cover = c(11, 11, 12, 0.95)
+    static let star = c(0xF4, 0xBC, 0x4E), cap = c(0xF1, 0xF1, 0xF3), capEdge = c(0xA9, 0xA9, 0xB0), ink = c(0x14, 0x14, 0x16), raised = c(0x26, 0x26, 0x29), faint = c(0x6A, 0x6A, 0x6E), plate = c(11, 11, 12, 0.78), blue = c(0x5A, 0xA9, 0xFF), blueTint = c(0x3C, 0x8C, 0xF0, 0.19), shade = c(11, 11, 12, 0.67), cover = c(11, 11, 12, 0.95)
     static func str(_ s: String, _ size: CGFloat, _ color: NSColor = text, bold: Bool = false, clip: Bool = false) -> NSAttributedString {
         let p = NSMutableParagraphStyle(); if clip { p.lineBreakMode = .byTruncatingTail }
         return NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular), .foregroundColor: color, .paragraphStyle: p])
@@ -12,7 +12,7 @@ enum Look {
 }
 
 /// One shortcut: "← →" makes two key caps. Clicking it does the same as pressing the key.
-struct Hint { var keys: String, text: String, color: NSColor? = nil, run: (() -> Void)? = nil }
+struct Hint { var keys: String, text: String, color: NSColor? = nil, run: (() -> Void)? = nil, first: (() -> Void)? = nil }     // with "← →", first belongs to the left-hand cap
 
 /// A view that draws itself and remembers which areas can be clicked. VoiceOver sees each area as a button.
 class Canvas: NSView {
@@ -56,6 +56,7 @@ class Canvas: NSView {
         var at = x; let z = hintSize(h, size); for k in h.keys.split(separator: " ") { at += cap(String(k), at, y, size, h.color).width + 4 }
         let t = Look.str(h.text, size + 1, clip: true); write(t, at + 5, y + (z.height - t.size().height) / 2, width: max(20, width - (at + 5 - x)), height: t.size().height + 1)
         if let f = h.run { tap(NSRect(x: x - 4, y: y - 4, width: min(width, z.width) + 8, height: z.height + 8), h.text + ", " + h.keys, f) }
+        if let f = h.first, let k = h.keys.split(separator: " ").first { tap(NSRect(x: x - 2, y: y - 4, width: capSize(String(k), size).width + 4, height: z.height + 8), "Back, " + k, f) }
         return z
     }
     /// Lays hints out in centred rows (or one left-aligned run) and returns the height used. Pass draw: false to only measure.
@@ -74,8 +75,8 @@ class Canvas: NSView {
     }
 }
 
-func detail(_ p: Photo?, _ gap: String) -> String {
-    guard let p = p else { return "" }; var l = [WallClock.shown.string(from: p.date)]; guard let m = p.meta else { return l[0] }
+func detail(_ p: Photo?, _ gap: String, date: Bool = true) -> String {
+    guard let p = p else { return "" }; var l = [(date ? WallClock.shown : WallClock.time).string(from: p.date)]; guard let m = p.meta else { return l[0] }
     func short(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
     if m.exposure > 0 { l.append((m.exposure < 0.4 ? "1/\(Int((1 / m.exposure).rounded()))" : short(m.exposure)) + " s" + (m.fNumber > 0 ? "   f/" + short(m.fNumber) : "")) }
     if m.iso > 0 { l.append("ISO \(m.iso)") }; return l.joined(separator: gap)
