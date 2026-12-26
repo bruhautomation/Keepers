@@ -23,10 +23,10 @@ namespace Keepers
         readonly StackPanel info = new StackPanel(), foot = new StackPanel(), recents = new StackPanel(), askKeys = new StackPanel { Orientation = Orientation.Horizontal }, startKeys = new StackPanel { Orientation = Orientation.Horizontal };
         readonly Border[] tabs = new Border[4]; readonly TextBlock[] tabName = new TextBlock[4], tabCount = new TextBlock[4]; readonly Border pill = new Border();
         readonly TextBlock folder = T(17, Look.Text), sortName = T(16, Look.Text), pos = T(34, Look.Text), posOf = T(16, Look.Dim), name = T(16, Look.Text), detail = T(14, Look.Dim), stars = T(26, Look.Star), warn = T(15, Look.Bad),
-            filter = T(15, Look.Star), last = T(15, Look.Text), progress = T(14, Look.Dim), empty = T(20, Look.Dim), gridTitle = T(24, Look.Text), gridSub = T(15, Look.Dim), startNote = T(15, Look.Bad), toastText = T(17, Look.Text), askTitle = T(26, Look.Text), askBody = T(16, Look.Dim);
-        readonly Border toast;
+            filter = T(15, Look.Star), last = T(17, Look.Text), progress = T(14, Look.Dim), empty = T(20, Look.Dim), gridTitle = T(24, Look.Text), gridSub = T(15, Look.Dim), startNote = T(15, Look.Bad), toastText = T(17, Look.Text), askTitle = T(26, Look.Text), askBody = T(16, Look.Dim);
+        readonly Border toast; Border sortRow;
         readonly DispatcherTimer tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
-        double side = 220; int ticks, lastDir = 1, sortedAt; bool dirty, chrome = true, gridOn, cullOn, pairOn, leftActive, saved; public bool ForceClose; Action askThen; DateTime toastEnd;
+        double side = 220; int ticks, lastDir = 1, sortedAt; bool dirty, chrome = true, gridOn, cullOn, pairOn, leftActive, saved, toldDiscard; public bool ForceClose; Action askThen; DateTime toastEnd;
         int level = Judge.Default, anchor; readonly HashSet<Photo> spared = new HashSet<Photo>();
         public string ToastMessage { get { return toast.Visibility == Visibility.Visible ? toastText.Text : null; } }
         public bool GridOn { get { return gridOn; } }
@@ -59,10 +59,10 @@ namespace Keepers
                 tabs[i] = new Border { Child = d, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 5, 10, 5), Cursor = Cursors.Hand, BorderThickness = new Thickness(2), Background = Brushes.Transparent }; tabs[i].MouseLeftButtonDown += delegate { Press(key, false, false, false); }; info.Children.Add(Put(tabs[i], 0, 1, 0, 1));
             }
             var sd = new DockPanel(); var sc = KeyUi.Cap("T", 15); DockPanel.SetDock(sc, Dock.Left); sd.Children.Add(sc); Trim(sortName); sortName.VerticalAlignment = VerticalAlignment.Center; sd.Children.Add(Put(sortName, 9, 0, 0, 1));
-            var sb = new Border { Child = sd, Padding = new Thickness(8, 5, 8, 5), Cursor = Cursors.Hand, Background = Brushes.Transparent }; sb.MouseLeftButtonDown += delegate { Press(Key.T, false, false, false); }; info.Children.Add(Put(sb, 0, 12, 0, 0));
+            var sb = sortRow = new Border { Child = sd, Padding = new Thickness(8, 5, 8, 5), Cursor = Cursors.Hand, Background = Brushes.Transparent }; sb.MouseLeftButtonDown += delegate { Press(Key.T, false, false, false); }; info.Children.Add(Put(sb, 0, 12, 0, 0));
             info.Children.Add(Put(filter, 8, 8, 0, 0)); info.Children.Add(Put(pill, 0, 24, 0, 0));
             var ps = new StackPanel { Orientation = Orientation.Horizontal }; ps.Children.Add(pos); posOf.VerticalAlignment = VerticalAlignment.Bottom; ps.Children.Add(Put(posOf, 9, 0, 0, 6)); info.Children.Add(Put(ps, 6, 16, 0, 6));
-            stars.FontFamily = Look.Symbols; stars.TextWrapping = TextWrapping.NoWrap; info.Children.Add(Put(stars, 5, 0, 0, 8)); name.FontWeight = FontWeights.SemiBold; Trim(name); info.Children.Add(Put(name, 6, 0, 0, 0)); info.Children.Add(Put(detail, 6, 3, 0, 0)); info.Children.Add(Put(warn, 6, 8, 0, 0));
+            stars.FontFamily = Look.Symbols; stars.TextWrapping = TextWrapping.NoWrap; stars.HorizontalAlignment = HorizontalAlignment.Left; stars.Cursor = Cursors.Hand; stars.MouseLeftButtonDown += (o, e) => { int n = Math.Max(1, Math.Min(5, 1 + (int)(e.GetPosition(stars).X * 5 / stars.ActualWidth))); if (Target != null) Score(Target.Score == n ? 0 : n); }; info.Children.Add(Put(stars, 5, 0, 0, 8)); name.FontWeight = FontWeights.SemiBold; Trim(name); info.Children.Add(Put(name, 6, 0, 0, 0)); info.Children.Add(Put(detail, 6, 3, 0, 0)); info.Children.Add(Put(warn, 6, 8, 0, 0));
             foot.HorizontalAlignment = HorizontalAlignment.Left; foot.VerticalAlignment = VerticalAlignment.Bottom; Put(foot, 20, 0, 0, 14); foot.Children.Add(last); foot.Children.Add(Put(progress, 0, 8, 0, 0));
             root.Children.Add(info); root.Children.Add(foot); strip.HorizontalAlignment = HorizontalAlignment.Right; root.Children.Add(Put(strip, 0, 0, 14, 0));
             empty.HorizontalAlignment = HorizontalAlignment.Center; empty.VerticalAlignment = VerticalAlignment.Center; empty.TextAlignment = TextAlignment.Center;
@@ -113,13 +113,13 @@ namespace Keepers
         {
             start.Background = Look.Back; var c = new StackPanel { Width = 620, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var t = T(48, Look.Text); t.Text = "Keepers"; t.FontWeight = FontWeights.SemiBold; c.Children.Add(t);
-            var d = T(18, Look.Dim); d.Text = "Pick the good photos from a folder. Nothing is ever deleted or overwritten."; c.Children.Add(Put(d, 0, 4, 0, 26));
+            var d = T(18, Look.Dim); d.Text = "Flip through a folder and select the good photos. When you finish, they move into a Selected folder inside it. Nothing is ever deleted."; c.Children.Add(Put(d, 0, 4, 0, 26));
             c.Children.Add(KeyUi.Item(new Hint { Keys = "O", Text = "Open a folder", Color = Look.Good, Do = Browse }, 20));
             var h = T(16, Look.Dim); h.Text = "Or drop a folder anywhere on this screen."; c.Children.Add(Put(h, 0, 8, 0, 24)); c.Children.Add(startNote); c.Children.Add(recents); c.Children.Add(Put(startKeys, -13, 26, 0, 0)); start.Children.Add(c);
         }
         void ShowStart()
         {
-            start.Visibility = Visibility.Visible; startNote.Text = ""; recents.Children.Clear(); int i = 0; var keys = new List<Hint>(); if (Lib != null) keys.Add(H("Esc", "Back to your photos", Key.Escape)); keys.Add(H("F1", "All shortcuts", Key.F1)); keys.Add(H("Q", "Quit", Key.Q)); KeyUi.Fill(startKeys, keys, 15, 26);
+            start.Visibility = Visibility.Visible; toast.Visibility = Visibility.Collapsed; startNote.Text = ""; recents.Children.Clear(); int i = 0; var keys = new List<Hint>(); if (Lib != null) keys.Add(H("Esc", "Back to your photos", Key.Escape)); keys.Add(H("F1", "All shortcuts", Key.F1)); keys.Add(H("Q", "Quit", Key.Q)); KeyUi.Fill(startKeys, keys, 15, 26);
             foreach (var r in Settings.Recent) { string path = r; i++; var it = KeyUi.Item(new Hint { Keys = i.ToString(), Text = path, Do = () => Open(path) }, 15); recents.Children.Add(it); }
         }
         void BuildHelp()
@@ -127,8 +127,8 @@ namespace Keepers
             help.Background = new SolidColorBrush(Color.FromArgb(242, 11, 11, 12)); help.Visibility = Visibility.Collapsed; help.MouseLeftButtonDown += delegate { help.Visibility = Visibility.Collapsed; };
             string[][] cols = {
                 new[] { "Choosing", "Space|Select, or unselect if it's already selected", "→|Next photo", "←|Previous photo", "X|Discard", "Backspace|Undo, as often as you like", "Ctrl+Y|Redo", "1 – 5|Score (0 clears it)", "M|Move on after scoring: on / off", "F|Finish: move selected photos to the Selected folder" },
-                new[] { "Showing", "Tab|Flip between Selected and Not selected", "S|Only selected", "N|Only not selected", "A|All photos", "R|Discarded photos", "T|Sort: oldest, newest, best score, name", "Shift+1 – 5|Only that score and up (Shift+0: every score)", "B|Find blurry and bad photos", "E|Open the Selected folder in Explorer" },
-                new[] { "Looking", "C|Compare two photos side by side", "↑  ↓|In compare: switch between left and right", "Z|Zoom to 100%, or click (drag to move)", "Home  End|First / last photo", "PgUp  PgDn|Jump ten photos", "H|Hide everything but the photo", "F11|Full screen: on / off", "O|Open another folder", "Esc|Go back, up to the start screen" },
+                new[] { "Showing", "Tab|Flip between Selected and Not selected", "S|Only selected", "N|Only not selected", "A|All photos except discarded", "R|Discarded photos", "T|Sort: oldest, newest, best score, name", "Shift+1 – 5|Only that score and up (Shift+0: every score)", "B|Find blurry and bad photos", "E|Open the Selected folder in Explorer" },
+                new[] { "Looking", "C|Compare two photos side by side", "↑  ↓|In compare: switch between left and right", "Z|Zoom to 100%, or click (drag to move)", "Home  End|First / last photo", "PgUp  PgDn|Jump ten photos", "H|Hide everything but the photo", "F11|Full screen: on / off", "O|Open another folder", "Esc|Go back, up to the start screen (Q quits there)" },
                 new[] { "Many at once", "G|Thumbnail grid", "Shift+arrows|Highlight a run of photos", "Ctrl+click|Highlight one more", "Shift+click|Highlight up to here", "Drag|Highlight everything you drag across", "Ctrl+A|Highlight all", "Space|Select them all (or unselect them)", "U|Mark them all not selected", "X|Discard them all" } };
             var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             foreach (var col in cols)
@@ -141,7 +141,8 @@ namespace Keepers
                 }
                 row.Children.Add(sp);
             }
-            help.Children.Add(row); SizeChanged += delegate { row.MaxWidth = ActualWidth >= 2000 ? 2000 : 1000; };
+            var close = T(15, Look.Dim); close.Text = "Press any key to close"; close.HorizontalAlignment = HorizontalAlignment.Center; var page = new StackPanel(); page.Children.Add(row); page.Children.Add(Put(close, 0, 6, 0, 0));
+            help.Children.Add(new Viewbox { Child = page, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(16) }); SizeChanged += delegate { row.MaxWidth = ActualWidth >= 2000 ? 2000 : 1000; };
         }
 
         // ---- opening ----
@@ -160,7 +161,7 @@ namespace Keepers
                 // Opening a "Selected" folder made here: open its parent on the Selected view, so taking photos out and undo still work.
                 string up = System.IO.Path.GetDirectoryName(path); if (up != null && string.Equals(System.IO.Path.GetFileName(path), Library.SelectedName, StringComparison.OrdinalIgnoreCase) && Library.HasState(up)) { path = up; v = View.Selected; }
                 var lib = new Library(path, Settings.Order);
-                if (lib.Photos.Count == 0) { Say("There are no photos in " + path); return; }
+                if (lib.Photos.Count == 0) { Say("No photos directly in " + path + ". Keepers doesn't look inside subfolders, so open the one with your photos."); return; }
                 CloseLib(); Lib = lib; View = v; MinScore = 0; saved = false; sortedAt = 0; Settings.AddRecent(lib.Folder); cullOn = gridOn = pairOn = leftActive = false; gridPage.Visibility = pairPage.Visibility = Visibility.Collapsed;
                 start.Visibility = Visibility.Collapsed; last.Text = ""; at = at ?? lib.LastPhoto; List = lib.InView(View, 0);
                 if (List.Count == 0) { View = View.All; List = lib.InView(View, 0); }
@@ -176,7 +177,7 @@ namespace Keepers
             foreach (var v in new[] { Pic, LeftPic, RightPic }) { v.Photo = null; v.Img = v.Big = null; v.Lens.Zoomed = false; } Loader.Focus(List, -1, 1, Pic.PxW, Pic.PxH);
         }
         void Say(string s) { if (start.Visibility == Visibility.Visible) startNote.Text = s; else Toast(s, 5); }
-        public void Toast(string s, double secs) { toastText.Text = s; toast.Visibility = Visibility.Visible; toastEnd = DateTime.UtcNow.AddSeconds(secs); }
+        public void Toast(string s, double secs) { toastText.Text = s; toast.Visibility = Visibility.Visible; toastEnd = DateTime.UtcNow.AddSeconds(secs); var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(toastText); if (peer != null) peer.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged); }
 
         // ---- moving around ----
 
@@ -216,9 +217,9 @@ namespace Keepers
             Loader.LoadBig(p, b => Dispatcher.BeginInvoke(new Action(delegate { if (v.BigFor == p) v.BigFor = null; if (v.Photo == p && v.Zoomed) { v.Big = b; v.InvalidateVisual(); } })));
         }
 
-        static string Detail(Photo p, string gap)
+        static string Detail(Photo p, string gap, bool date = true)
         {
-            var m = p == null ? null : p.Meta; if (p == null) return ""; var l = new List<string>(); l.Add(p.Date.ToString("MMM d, h:mm:ss tt")); if (m == null) return l[0];
+            var m = p == null ? null : p.Meta; if (p == null) return ""; var l = new List<string>(); l.Add(p.Date.ToString(date ? "MMM d, h:mm:ss tt" : "h:mm:ss tt")); if (m == null) return l[0];
             if (m.Exposure > 0) l.Add((m.Exposure < 0.4 ? "1/" + Math.Round(1 / m.Exposure) : m.Exposure.ToString("0.#")) + " s" + (m.FNumber > 0 ? "   f/" + m.FNumber.ToString("0.#") : "")); if (m.Iso > 0) l.Add("ISO " + m.Iso); return string.Join(gap, l);
         }
         void ShowInfo()
@@ -230,53 +231,56 @@ namespace Keepers
             for (int i = 0; i < 4; i++)
             {
                 bool on = (int)View == i; Brush c = i == 1 ? Look.Good : i == 3 ? Look.Bad : Look.Text; tabCount[i].Text = n[i].ToString(); tabCount[i].Foreground = on ? c : Look.Dim; tabName[i].Foreground = on ? c : Look.Text; tabName[i].FontWeight = tabCount[i].FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
-                tabs[i].Background = on ? Look.Raised : Brushes.Transparent; tabs[i].BorderBrush = on ? c : Brushes.Transparent;
+                tabs[i].Background = on ? Look.Raised : Brushes.Transparent; tabs[i].BorderBrush = on ? c : Brushes.Transparent; tabs[i].Opacity = cullOn ? .4 : 1; tabs[i].IsHitTestVisible = !cullOn;
             }
+            // The bad-photo finder has its own list, so nothing here may describe or change the photo behind it.
+            sortRow.Opacity = cullOn ? .4 : 1; sortRow.IsHitTestVisible = !cullOn; foreach (var x in new[] { pill, (FrameworkElement)pos.Parent, stars, name, detail, warn }) x.Visibility = cullOn ? Visibility.Collapsed : Visibility.Visible;
             sortName.Text = OrderNames[(int)Lib.Order]; filter.Text = MinScore == 0 ? "" : "Only " + MinScore + (MinScore < 5 ? "★ and up" : "★"); filter.Visibility = MinScore == 0 ? Visibility.Collapsed : Visibility.Visible;
             empty.Text = p != null || cullOn ? "" : MinScore > 0 ? "No photos here with that score.\nShift+0 shows every score." : View == View.Selected ? "Nothing selected yet.\nPress N, then Space on the photos you like." : View == View.Unselected ? "Nothing left here. Every photo is selected or discarded.\nPress S to see the selected ones." : View == View.Discarded ? "Nothing discarded.\nPress A to go back." : "Every photo here has been discarded.\nPress R to see them.";
-            pill.Child = p == null ? null : PaneHead.StatePill(p, () => Toggle()); pos.Text = p == null ? "" : (Index + 1).ToString(); posOf.Text = p == null ? "" : "of " + List.Count; name.Text = p == null ? "" : p.Name; name.ToolTip = p == null ? null : p.Path;
-            detail.Text = Detail(p, "\n") + (p != null && p.HasRaw ? "\nHas a RAW file too" : ""); stars.Inlines.Clear(); if (p != null) { stars.Inlines.Add(new Run(new string('★', p.Score))); stars.Inlines.Add(new Run(new string('★', 5 - p.Score)) { Foreground = Look.Line }); }
+            pill.Child = p == null ? null : PaneHead.StatePill(p, PillClick); pos.Text = p == null ? "" : (Index + 1).ToString(); posOf.Text = p == null ? "" : "of " + List.Count; name.Text = p == null ? "" : p.Name; name.ToolTip = p == null ? null : p.Path;
+            detail.Text = Detail(p, "\n") + (p != null && p.HasRaw ? "\nIts RAW file stays in the folder" : ""); stars.Inlines.Clear(); if (p != null) { stars.Inlines.Add(new Run(new string('★', p.Score))); stars.Inlines.Add(new Run(new string('★', 5 - p.Score)) { Foreground = Look.Faint }); }
             var bad = p == null ? null : Judge.Problem(p, Judge.Default); warn.Text = bad == null ? "" : bad == "Blurry" ? "Looks blurry" : bad;
-            if (pairOn) { leftHead.Show(LeftPhoto, leftActive, Detail(LeftPhoto, "    "), () => { Side(true); Toggle(); }); rightHead.Show(p, !leftActive, Detail(p, "    "), () => { Side(false); Toggle(); }); }
+            if (pairOn) { leftHead.Show(LeftPhoto, leftActive, Detail(LeftPhoto, "    ", false), Index + " of " + List.Count, () => { Side(true); PillClick(); }); rightHead.Show(p, !leftActive, Detail(p, "    ", false), (Index + 1) + " of " + List.Count, () => { Side(false); PillClick(); }); }
         }
 
         /// The bar along the bottom always lists what the keys do right now.
         void ShowKeys()
         {
             if (Lib == null) return; var l = new List<Hint>(); var t = Target; bool sel = t != null && t.Mark == Mark.Selected;
-            var undo = H("Backspace", "Undo", Key.Back); var flip = new Hint { Keys = "← →", Text = "Flip", Do = () => Press(Key.Right, false, false, false) }; var score = new Hint { Keys = "1–5", Text = "Score" };
-            string x = View == View.Discarded ? "Put back" : View == View.Selected ? "Take out" : "Discard";
+            var undo = H("Backspace", "Undo", Key.Back); var flip = new Hint { Keys = "← →", Text = "Flip", Do = () => Press(Key.Right, false, false, false), First = () => Press(Key.Left, false, false, false) }; var score = new Hint { Keys = "1–5", Text = "Score" };
+            string x = View == View.Discarded ? "Put back" : View == View.Selected ? "Take out" : "Discard"; Brush xc = x == "Discard" ? Look.Bad : null;
+            int into = Lib.Photos.Count(p => p.Pending && p.Mark == Mark.Selected), back = Lib.Pending - into; var finish = H("F", into > 0 ? "Move " + into + " to Selected" : back > 0 ? "Move " + back + " back" : "Finish", Key.F);
             if (cullOn)
             {
-                int n = Grid.Items.Count(p => !spared.Contains(p)); if (n > 0) l.Add(H("Enter", "Discard " + (n == 1 ? "this photo" : "these " + n), Key.Enter, Look.Bad)); if (Grid.Items.Count > 0) l.Add(H("Space", "Keep this one", Key.Space, Look.Good));
+                int n = Grid.Items.Count(p => !spared.Contains(p)); if (n > 0 && Scan.Finished) l.Add(H("Enter", "Discard " + N(n), Key.Enter, Look.Bad)); if (Grid.Items.Count > 0) l.Add(H("Space", spared.Contains(Grid.Items[Grid.Index]) ? "Discard it after all" : "Don't discard this", Key.Space, Look.Good));
                 l.Add(H("–", "Find fewer", Key.OemMinus)); l.Add(H("+", "Find more", Key.OemPlus)); l.Add(H("Esc", "Cancel", Key.Escape));
             }
             else if (gridOn && Grid.Marked.Count > 0)
             {
                 int n = Grid.Marked.Count; bool allSel = Grid.Marked.All(p => p.Mark == Mark.Selected); l.Add(H("Space", (allSel ? "Unselect " : "Select ") + n, Key.Space, Look.Good)); if (!allSel) l.Add(H("U", "Mark " + n + " not selected", Key.U));
-                l.Add(H("X", x + " " + n, Key.X, Look.Bad)); score.Text = "Score " + n; l.Add(score); l.Add(undo); l.Add(H("Esc", "Clear highlight", Key.Escape));
+                if (View != View.Selected) l.Add(H("X", x + " " + n, Key.X, xc)); score.Text = "Score " + n; l.Add(score); l.Add(undo); l.Add(H("Esc", "Clear highlight", Key.Escape));
             }
             else if (gridOn)
             {
-                l.Add(H("Space", sel ? "Unselect" : "Select", Key.Space, Look.Good)); l.Add(H("X", x, Key.X, Look.Bad)); l.Add(undo); l.Add(new Hint { Keys = "Shift ← →", Text = "or drag: highlight many" }); l.Add(new Hint { Keys = "Ctrl A", Text = "Highlight all", Do = () => Press(Key.A, true, false, false) });
-                l.Add(H("Enter", "Open", Key.Enter)); l.Add(H("Tab", "Selected / not", Key.Tab)); l.Add(H("F", "Finish", Key.F)); l.Add(H("G", "Close grid", Key.G)); l.Add(H("F1", "All keys", Key.F1));
+                l.Add(H("Space", sel ? "Unselect" : "Select, then next", Key.Space, Look.Good)); if (View != View.Selected) l.Add(H("X", x, Key.X, xc)); l.Add(undo); l.Add(new Hint { Keys = "Shift ← →", Text = "or drag: highlight many" }); l.Add(new Hint { Keys = "Ctrl A", Text = "Highlight all", Do = () => Press(Key.A, true, false, false) });
+                l.Add(H("Enter", "Open", Key.Enter)); l.Add(H("Tab", "Selected / not", Key.Tab)); l.Add(finish); l.Add(H("G", "Close grid", Key.G)); l.Add(H("F1", "All keys", Key.F1));
             }
             else if (pairOn)
             {
-                string w = leftActive ? " left" : " right"; flip.Text = "Flip pages"; l.Add(flip); l.Add(H("↑ ↓", "Switch side", Key.Up)); l.Add(H("Space", (sel ? "Unselect" : "Select") + w, Key.Space, Look.Good)); l.Add(H("X", x + w, Key.X, Look.Bad)); l.Add(undo); score.Text = "Score" + w; l.Add(score);
+                string w = leftActive ? " left" : " right"; flip.Text = "Flip pages"; l.Add(flip); l.Add(H("↑ ↓", "Switch side", Key.Up)); l.Add(H("Space", (sel ? "Unselect" : "Select") + w, Key.Space, Look.Good)); if (View != View.Selected) l.Add(H("X", x + w, Key.X, xc)); l.Add(undo); score.Text = "Score" + w; l.Add(score);
                 l.Add(H("Z", RightPic.Zoomed ? "Zoom out" : "Zoom both", Key.Z)); l.Add(H("Tab", "Selected / not", Key.Tab)); l.Add(H("C", "Close compare", Key.C)); l.Add(H("F1", "All keys", Key.F1));
             }
             else
             {
-                l.Add(H("Space", sel ? "Unselect" : "Select", Key.Space, Look.Good)); l.Add(H("X", x, Key.X, Look.Bad)); l.Add(undo); l.Add(flip); l.Add(score); l.Add(H("Tab", "Selected / not", Key.Tab)); l.Add(H("C", "Compare", Key.C)); l.Add(H("G", "Grid", Key.G)); l.Add(H("Z", Pic.Zoomed ? "Zoom out" : "Zoom", Key.Z));
-                l.Add(H("B", "Find bad", Key.B)); l.Add(H("F", "Finish", Key.F)); l.Add(H("F1", "All keys", Key.F1));
+                l.Add(H("Space", sel ? "Unselect" : "Select, then next", Key.Space, Look.Good)); if (View != View.Selected) l.Add(H("X", x, Key.X, xc)); l.Add(undo); l.Add(flip); l.Add(score); l.Add(H("Tab", "Selected / not", Key.Tab)); l.Add(H("C", "Compare", Key.C)); l.Add(H("G", "Grid", Key.G)); l.Add(H("Z", Pic.Zoomed ? "Zoom out" : "Zoom", Key.Z));
+                l.Add(H("B", "Find bad", Key.B)); l.Add(finish); l.Add(H("F1", "All keys", Key.F1)); l.Add(H("Esc", "Menu", Key.Escape));
             }
             Bar.Show(l);
         }
 
         // ---- choosing ----
 
-        void Done(Step s) { last.Text = s.Text; last.Foreground = Look.Text; dirty = true; if (!chrome || pairOn || Pic.Zoomed) Toast(s.Text, 1.2); }
+        void Done(Step s) { bool sel = s.Changes.All(c => c.M1 == Mark.Selected && c.M0 != Mark.Selected); last.Text = (sel ? "✓ " : "") + s.Text; last.Foreground = sel ? Look.Good : Look.Text; dirty = true; if (!chrome || pairOn || Pic.Zoomed) Toast(s.Text, 1.2); }
         static string N(int n) { return n + (n == 1 ? " photo" : " photos"); }
         List<Photo> Batch { get { return gridOn && Grid.Marked.Count > 0 ? List.Where(Grid.Marked.Contains).ToList() : null; } }
 
@@ -286,11 +290,14 @@ namespace Keepers
             var b = Batch; if (b != null) { SetMark(b.All(p => p.Mark == Mark.Selected) ? Mark.None : Mark.Selected); return; }
             if (Target != null) SetMark(Target.Mark == Mark.Selected ? Mark.None : Mark.Selected);
         }
+        /// The state button: a discarded photo goes back, anything else toggles.
+        void PillClick() { if (Target != null && Target.Mark == Mark.Discarded) SetMark(Mark.None); else Toggle(); }
         void SetMark(Mark m)
         {
             var b = Batch; var t = Target; if (t == null) return; string verb = m == Mark.Selected ? "Selected " : m == Mark.Discarded ? "Discarded " : View == View.Discarded ? "Put back " : "Unselected ";
             var s = Lib.Apply(b ?? new List<Photo> { t }, m, null, View, b != null ? b[0] : t, null); if (s != null) { s.Text = verb + (b != null ? N(s.Changes.Count) : t.Name); Done(s); if (b != null) Toast(s.Text + ". Backspace undoes it.", 3); }
             if (b != null) { Grid.Marked.Clear(); Settle(Cur); return; }
+            if (m == Mark.Discarded && !toldDiscard) { toldDiscard = true; Toast("Discarded: hidden, not deleted. R shows it, Backspace undoes it.", 4); }
             bool stays = Library.Shows(View, t), end = Index == List.Count - 1;
             if (stays) { if (m == Mark.Selected && !pairOn) Go(Index + 1, 1); else Show(lastDir); return; }
             // It left this view. The next photo slides into its place; in a comparison the other photo ends up on the left, facing a new one.
@@ -306,7 +313,7 @@ namespace Keepers
         {
             if (Lib == null) return; var s = redo ? Lib.Redo() : Lib.Undo(); if (s == null) { Toast(redo ? "Nothing to redo." : "Nothing to undo.", 1.5); return; }
             var at = s.At; if (at != null && !(Library.Shows(View, at) && at.Score >= MinScore)) { if (at.Score < MinScore) MinScore = 0; if (!redo && !Library.Shows(View, at)) View = Library.Shows(s.View, at) ? s.View : View.All; }
-            leftActive = false; Settle(at); last.Text = (redo ? "Redid: " : "Undid: ") + s.Text; last.Foreground = Look.Star; Toast(last.Text, 1.6);
+            leftActive = false; Settle(at); last.Text = (redo ? "Redid: " : "Undid: ") + s.Text; last.Foreground = Look.Star; int wait = s.Changes.Count(c => c.P.InSelected && c.P.Pending); Toast(last.Text + (wait > 0 ? ". Press F to move " + (wait == 1 ? "it" : "them") + " back." : ""), wait > 0 ? 4 : 1.6);
         }
 
         // ---- comparing two photos ----
@@ -326,14 +333,14 @@ namespace Keepers
         }
         void SetGridIndex(int i)
         {
-            i = Math.Max(0, Math.Min(Grid.Items.Count - 1, i)); if (cullOn) { Grid.Index = i; Grid.InvalidateVisual(); } else Go(i, i < Index ? -1 : 1);
+            i = Math.Max(0, Math.Min(Grid.Items.Count - 1, i)); if (cullOn) { Grid.Index = i; Grid.InvalidateVisual(); ShowKeys(); } else Go(i, i < Index ? -1 : 1);
         }
         void MarkRange(int a, int b) { Grid.Marked.Clear(); for (int i = Math.Min(a, b); i <= Math.Max(a, b) && i < List.Count; i++) if (i >= 0) Grid.Marked.Add(List[i]); }
         void GridClick(int i, bool ctrl, bool shift, bool twice)
         {
             if (cullOn) { SetGridIndex(i); if (twice) ToggleSpare(); return; }
             if (twice) { Go(i, 1); ShowGrid(false); return; }
-            if (ctrl) { if (!Grid.Marked.Remove(List[i])) Grid.Marked.Add(List[i]); anchor = i; } else if (shift) MarkRange(Grid.Marked.Count > 0 ? anchor : anchor = Index, i); else { Grid.Marked.Clear(); anchor = i; }
+            if (ctrl) { if (Grid.Marked.Count == 0 && i != Index && Cur != null) Grid.Marked.Add(Cur); if (!Grid.Marked.Remove(List[i])) Grid.Marked.Add(List[i]); anchor = i; } else if (shift) MarkRange(Grid.Marked.Count > 0 ? anchor : anchor = Index, i); else { Grid.Marked.Clear(); anchor = i; }
             SetGridIndex(i);
         }
         void ShowHead()
@@ -360,7 +367,8 @@ namespace Keepers
         }
         void CloseCull(bool discard)
         {
-            var bad = Grid.Items.Where(p => !spared.Contains(p)).ToList(); cullOn = false; ShowGrid(false);
+            if (discard && !Scan.Finished) { Toast("Still checking " + Scan.Done + " of " + Scan.Total + ". You can discard when it's done.", 3); return; }   // the list is still moving
+            var bad = Grid.Items.Where(p => !spared.Contains(p)).ToList(); cullOn = false; ShowGrid(false); ShowInfo();
             if (!discard || bad.Count == 0) return; var at = Cur;
             var s = Lib.Apply(bad, Mark.Discarded, null, View, at, "Discarded " + bad.Count + " bad photo" + (bad.Count == 1 ? "" : "s")); if (s == null) return;
             Done(s); Settle(at); Toast(s.Text + ". Backspace undoes it.", 4);
@@ -373,9 +381,10 @@ namespace Keepers
         {
             int into = Lib.Photos.Count(p => p.Pending && p.Mark == Mark.Selected), back = Lib.Photos.Count(p => p.Pending && p.Mark != Mark.Selected), stay = Lib.Photos.Count(p => p.Mark != Mark.Selected);
             string where = System.IO.Path.GetFileName(Lib.Folder); if (where == "") where = Lib.Folder;
-            askTitle.Text = into > 0 ? "Move " + N(into) + " to the Selected folder?" : "Move " + N(back) + " back out of Selected?";
-            askBody.Text = (into > 0 && back > 0 ? N(back) + " you took out will move back. " : "") + "Selected is a folder inside " + where + ". The other " + N(stay) + " stay in " + where + ", including blurry and discarded ones." + (leaving == null ? "" : " If you " + leaving + " without moving, your picks are remembered.");
-            var keys = new List<Hint> { H("Enter", "Move", Key.Enter, Look.Good) }; if (leaving != null) keys.Add(H("N", char.ToUpper(leaving[0]) + leaving.Substring(1) + " without moving", Key.N)); keys.Add(H("Esc", "Cancel", Key.Escape)); KeyUi.Fill(askKeys, keys, 17, 26);
+            askTitle.Text = (into > 0 ? "Move " + N(into) + " to the Selected folder" : "Move " + N(back) + " back out of Selected") + (leaving == null ? "?" : " before you " + leaving + "?"); toast.Visibility = Visibility.Collapsed;
+            int raws = Lib.Photos.Count(p => p.Pending && p.Mark == Mark.Selected && p.HasRaw);
+            askBody.Text = (into > 0 && back > 0 ? N(back) + " you took out will move back. " : "") + "Selected is a folder inside " + where + ". The other " + N(stay) + " stay in " + where + ", including blurry and discarded ones." + (raws > 0 ? " Only the JPGs move: the RAW files of " + (raws == into ? "these" : raws + " of these") + " stay in " + where + "." : "") + (leaving == null ? "" : " If you " + leaving + " without moving, your picks are remembered.");
+            var keys = new List<Hint> { H("Enter", leaving == null ? "Move" : "Move, then " + leaving.Replace(" another folder", ""), Key.Enter, Look.Good) }; if (leaving != null) keys.Add(H("N", char.ToUpper(leaving[0]) + leaving.Substring(1) + " without moving", Key.N)); keys.Add(H("Esc", "Cancel", Key.Escape)); KeyUi.Fill(askKeys, keys, 17, 26);
             askThen = then; ask.Visibility = Visibility.Visible;
         }
         /// Runs `then`, first asking about selected photos that haven't been moved yet.
@@ -386,7 +395,9 @@ namespace Keepers
             if (k == Key.N && then != null) { ask.Visibility = Visibility.Collapsed; then(); return; }
             if (k != Key.Enter) return; ask.Visibility = Visibility.Collapsed; int moved, back; var err = Lib.Finish(out moved, out back); ShowInfo(); dirty = true;
             if (err != null) { Toast(err, 12); return; }
-            if (then != null) then(); else Toast((moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : "") + "Press E to open the folder.", 6);
+            if (then != null) { then(); return; }
+            string did = (moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : ""); last.Text = did.Trim(); last.Foreground = Look.Good; ShowKeys();
+            Toast(did + (moved > 0 ? "E opens the folder. To put one back, unselect it and press F." : ""), 7);
         }
 
         // ---- keys ----
@@ -403,7 +414,7 @@ namespace Keepers
             if (k == Key.F11 && !repeat) { bool full = WindowStyle == WindowStyle.None; WindowState = WindowState.Normal; WindowStyle = full ? WindowStyle.SingleBorderWindow : WindowStyle.None; ResizeMode = full ? ResizeMode.CanResize : ResizeMode.NoResize; if (!full) WindowState = WindowState.Maximized; else { Width = 1500; Height = 950; } return true; }
             if (help.Visibility == Visibility.Visible) { if (!repeat) help.Visibility = Visibility.Collapsed; return true; }
             if (ask.Visibility == Visibility.Visible) { if (!repeat) AskKey(k); return true; }
-            if (k == Key.F1 || k == Key.OemQuestion && shift) { help.Visibility = Visibility.Visible; return true; }
+            if (k == Key.F1 || k == Key.OemQuestion && shift) { toast.Visibility = Visibility.Collapsed; help.Visibility = Visibility.Visible; return true; }
             if (k == Key.O && !repeat) { Browse(); return true; }
             int digit = k >= Key.D0 && k <= Key.D9 ? k - Key.D0 : k >= Key.NumPad0 && k <= Key.NumPad9 ? k - Key.NumPad0 : -1;
             if (start.Visibility == Visibility.Visible)
@@ -465,10 +476,11 @@ namespace Keepers
                 case Key.Enter: if (gridOn) ShowGrid(false); break;
                 case Key.B: OpenCull(); break;
                 case Key.M: Settings.Advance = !Settings.Advance; Settings.Save(); Toast(Settings.Advance ? "Scoring now moves to the next photo." : "Scoring now stays on the photo.", 2.5); break;
-                case Key.H: chrome = !chrome; ShowInfo(); UpdateLayout(); Arrange(); Show(lastDir); break;
+                case Key.H: chrome = !chrome; ShowInfo(); UpdateLayout(); Arrange(); Show(lastDir); if (!chrome) Toast("Everything else is hidden. Press H to bring it back.", 4); break;
                 case Key.F: if (Lib.Pending > 0) Finish(null, null); else Toast(Lib.Count(Mark.Selected) > 0 ? "Everything you selected is already in the Selected folder. Press E to open it." : "Nothing selected yet. Press Space on the photos you like.", 3.5); break;
                 case Key.E: if (Directory.Exists(Lib.SelectedFolder)) Process.Start("explorer.exe", "\"" + Lib.SelectedFolder + "\""); else Toast("There's no Selected folder yet. Press F to move your selected photos into it.", 3); break;
                 case Key.Escape:
+                    if (!chrome) { Press(Key.H, false, false, false); break; }
                     if (pairOn && RightPic.Zoomed) RightPic.ToggleZoom(null); else if (!pairOn && Pic.Zoomed) Pic.ToggleZoom(null); else if (Grid.Marked.Count > 0) { Grid.Marked.Clear(); Show(lastDir); }
                     else if (pairOn) SetPair(false); else if (gridOn) ShowGrid(false); else if (View != View.All) SetView(View.All); else ShowStart(); ShowKeys(); break;
                 default: return false;

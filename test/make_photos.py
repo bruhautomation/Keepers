@@ -5,6 +5,7 @@ one is nearly black and one is stored sideways, so every check has something to 
 import io, math, os, random, sys
 from datetime import datetime, timedelta
 from PIL import Image, ImageDraw, ImageFilter
+from PIL.TiffImagePlugin import IFDRational
 
 out, count = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 38
 os.makedirs(out, exist_ok=True)
@@ -34,6 +35,6 @@ for n in range(count):
     ex = Image.Exif(); turn = n == 7
     if turn: im = im.crop((800, 0, 2133, 2000)).rotate(90, expand=True); ex[0x112] = 6
     ex[0x10F] = "Test"; ex[0x110] = "Drawn"
-    e = ex.get_ifd(0x8769); e[0x9003] = (start + timedelta(seconds=47 * n + (n % 3))).strftime("%Y:%m:%d %H:%M:%S"); e[0x829A] = (1, 250 + 50 * (n % 5)); e[0x829D] = (56, 10); e[0x8827] = 100 * (1 + n % 8)
+    e = ex.get_ifd(0x8769); e[0x9003] = (start + timedelta(seconds=47 * n + (n % 3))).strftime("%Y:%m:%d %H:%M:%S"); e[0x829A] = IFDRational(1, 250 + 50 * (n % 5)); e[0x829D] = IFDRational(56, 10); e[0x8827] = 100 * (1 + n % 8)
     im.save(os.path.join(out, "DSC%05d.JPG" % (4001 + n)), quality=90, exif=ex)
 print(count, "photos in", out)

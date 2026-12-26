@@ -14,7 +14,7 @@ namespace Keepers
     public static class Look
     {
         public static readonly Brush Back = B(0x0B, 0x0B, 0x0C), Panel = B(0x19, 0x19, 0x1B), Line = B(0x33, 0x33, 0x36), Text = B(0xEC, 0xEC, 0xEE), Dim = B(0xBE, 0xBE, 0xC4),
-            Good = B(0x5B, 0xD0, 0x8A), Bad = B(0xF0, 0x6E, 0x5A), Star = B(0xF4, 0xBC, 0x4E), Cap = B(0xF1, 0xF1, 0xF3), CapEdge = B(0xA9, 0xA9, 0xB0), Ink = B(0x14, 0x14, 0x16), Raised = B(0x26, 0x26, 0x29), Blue = B(0x5A, 0xA9, 0xFF), BlueTint = new SolidColorBrush(Color.FromArgb(48, 0x3C, 0x8C, 0xF0)).Frozen(), Shade = new SolidColorBrush(Color.FromArgb(170, 11, 11, 12)).Frozen();
+            Good = B(0x5B, 0xD0, 0x8A), Bad = B(0xF0, 0x6E, 0x5A), Star = B(0xF4, 0xBC, 0x4E), Cap = B(0xF1, 0xF1, 0xF3), CapEdge = B(0xA9, 0xA9, 0xB0), Ink = B(0x14, 0x14, 0x16), Raised = B(0x26, 0x26, 0x29), Blue = B(0x5A, 0xA9, 0xFF), Faint = B(0x6A, 0x6A, 0x6E), Plate = new SolidColorBrush(Color.FromArgb(200, 11, 11, 12)).Frozen(), BlueTint = new SolidColorBrush(Color.FromArgb(48, 0x3C, 0x8C, 0xF0)).Frozen(), Shade = new SolidColorBrush(Color.FromArgb(170, 11, 11, 12)).Frozen();
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI"), Symbols = new FontFamily("Segoe UI Symbol");
         static Brush B(byte r, byte g, byte b) { return new SolidColorBrush(Color.FromRgb(r, g, b)).Frozen(); }
         static T Frozen<T>(this T f) where T : Freezable { f.Freeze(); return f; }
@@ -66,11 +66,11 @@ namespace Keepers
             if (p.Failed && b == null) { var t = Look.Label("Can't open", 11, Look.Dim); dc.DrawText(t, new Point(r.X + 8, r.Y + 8)); }
             if (faded) dc.DrawRectangle(Look.Shade, null, r);
             if (marked) { dc.DrawRectangle(Look.BlueTint, null, r); }
-            if (p.Mark == Mark.Selected) { var g = r; g.Inflate(-1.5, -1.5); dc.DrawRectangle(null, new Pen(Look.Good, 3), g); }
+            if (p.Mark == Mark.Selected) { var g = r; g.Inflate(-1.5, -1.5); dc.DrawRectangle(null, new Pen(Look.Good, 3), g); g.Inflate(-2, -2); dc.DrawRectangle(null, new Pen(Look.Back, 1), g); }   // the dark line keeps the frame visible on white photos
             if (p.Mark != Mark.None)
             {
                 var c = new Point(r.Right - 16, r.Y + 16); bool sel = p.Mark == Mark.Selected;
-                dc.DrawEllipse(sel ? Look.Good : Look.Bad, null, c, 11, 11); var pen = new Pen(Look.Back, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                dc.DrawEllipse(sel ? Look.Good : Look.Bad, new Pen(Look.Back, 1.5), c, 11.5, 11.5); var pen = new Pen(Look.Back, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
                 if (sel) { dc.DrawLine(pen, new Point(c.X - 4, c.Y), new Point(c.X - 1, c.Y + 3)); dc.DrawLine(pen, new Point(c.X - 1, c.Y + 3), new Point(c.X + 4, c.Y - 3)); }
                 else { dc.DrawLine(pen, new Point(c.X - 3, c.Y - 3), new Point(c.X + 3, c.Y + 3)); dc.DrawLine(pen, new Point(c.X - 3, c.Y + 3), new Point(c.X + 3, c.Y - 3)); }
             }
@@ -78,9 +78,9 @@ namespace Keepers
             if (foot != null)
             {
                 var t = Look.Label(foot, tag != null ? 15 : 14, tag != null ? Look.Text : Look.Star, tag != null ? Look.Font : Look.Symbols);
-                dc.DrawRectangle(Look.Shade, null, new Rect(r.X, r.Bottom - t.Height - 4, Math.Min(r.Width, t.Width + 12), t.Height + 4)); dc.DrawText(t, new Point(r.X + 6, r.Bottom - t.Height - 2));
+                dc.DrawRectangle(Look.Plate, null, new Rect(r.X, r.Bottom - t.Height - 4, Math.Min(r.Width, t.Width + 12), t.Height + 4)); dc.DrawText(t, new Point(r.X + 6, r.Bottom - t.Height - 2));
             }
-            if (marked) dc.DrawRectangle(null, new Pen(Look.Blue, 4), r);
+            if (marked) { dc.DrawRectangle(null, new Pen(Look.Blue, 4), r); var g = r; g.Inflate(-2.5, -2.5); dc.DrawRectangle(null, new Pen(Look.Back, 1), g); }
             if (current) { r.Inflate(4, 4); dc.DrawRectangle(null, new Pen(Look.Text, 2.5), r); }
         }
     }

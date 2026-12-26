@@ -1,7 +1,7 @@
 # Builds Keepers.exe with the C# compiler that ships with Windows. Nothing to install.
 param([switch]$Test)
 $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$refs = 'System.dll','System.Core.dll','System.Xaml.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll' | ForEach-Object { "/r:$fx\$_" }
+$refs = 'System.dll','System.Core.dll','System.Xaml.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','WPF\UIAutomationProvider.dll','WPF\UIAutomationTypes.dll' | ForEach-Object { "/r:$fx\$_" }
 $out = if ($Test) { "$PSScriptRoot\test\KeepersTest.exe" } else { "$PSScriptRoot\Keepers.exe" }
 $src = @(Get-ChildItem "$PSScriptRoot\src\*.cs" | ForEach-Object FullName)
 $kind = @('/target:winexe', '/main:Keepers.Program')

@@ -22,6 +22,7 @@ jobs:
         run: test/KeepersTest.exe lib $env:RUNNER_TEMP/lib; exit $LASTEXITCODE
       - name: The whole window, driven by key presses
         run: |
+          Set-DisplayResolution -Width 2560 -Height 1440 -Force
           mkdir shots | Out-Null
           test/KeepersTest.exe ui $env:RUNNER_TEMP/set shots; exit $LASTEXITCODE
       # Screenshots go to a throwaway branch, replaced by every run, so changes to the look can be reviewed.

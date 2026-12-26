@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,7 +12,23 @@ using System.Windows.Media;
 namespace Keepers
 {
     /// One shortcut: "← →" makes two key caps. Clicking it does the same as pressing the key.
-    public class Hint { public string Keys, Text; public Brush Color; public Action Do; }
+    /// With "← →", First belongs to the left-hand cap.
+    public class Hint { public string Keys, Text; public Brush Color; public Action Do, First; }
+
+    /// Lets screen readers find a hint and press it like a button.
+    public class HintItem : StackPanel
+    {
+        public Hint Hint; protected override AutomationPeer OnCreateAutomationPeer() { return new Peer(this); }
+        class Peer : FrameworkElementAutomationPeer, IInvokeProvider
+        {
+            readonly Hint h; public Peer(HintItem i) : base(i) { h = i.Hint; }
+            protected override AutomationControlType GetAutomationControlTypeCore() { return AutomationControlType.Button; }
+            protected override string GetNameCore() { return h.Text + ", " + h.Keys; }
+            protected override bool IsControlElementCore() { return true; }
+            public override object GetPattern(PatternInterface p) { return p == PatternInterface.Invoke && h.Do != null ? this : base.GetPattern(p); }
+            public void Invoke() { h.Do(); }
+        }
+    }
 
     public static class KeyUi
     {
@@ -24,8 +42,8 @@ namespace Keepers
         }
         public static StackPanel Item(Hint h, double size)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(0, 4, 0, 4) };
-            foreach (var k in h.Keys.Split(' ')) { var c = Cap(k, size, h.Color); c.Margin = new Thickness(0, 0, 4, 0); p.Children.Add(c); }
+            var p = new HintItem { Hint = h, Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(0, 4, 0, 4) };
+            foreach (var k in h.Keys.Split(' ')) { var c = Cap(k, size, h.Color); c.Margin = new Thickness(0, 0, 4, 0); if (h.First != null && p.Children.Count == 0) c.MouseLeftButtonDown += (s, e) => { e.Handled = true; h.First(); }; p.Children.Add(c); }
             var t = Text(h.Text, size + 1, Look.Text); t.Margin = new Thickness(5, 0, 0, 1); p.Children.Add(t);
             if (h.Do != null) { p.Cursor = Cursors.Hand; p.MouseLeftButtonDown += (s, e) => { e.Handled = true; h.Do(); }; } return p;
         }
@@ -51,11 +69,11 @@ namespace Keepers
     {
         readonly StackPanel left = new StackPanel { Orientation = Orientation.Horizontal }; readonly TextBlock info = KeyUi.Text("", 15, Look.Dim), stars = KeyUi.Text("", 20, Look.Star);
         public PaneHead() { Padding = new Thickness(14, 8, 14, 8); Height = 58; var d = new DockPanel(); DockPanel.SetDock(left, Dock.Left); d.Children.Add(left); info.HorizontalAlignment = HorizontalAlignment.Right; info.TextTrimming = TextTrimming.CharacterEllipsis; stars.FontFamily = Look.Symbols; stars.Margin = new Thickness(14, 0, 14, 0); DockPanel.SetDock(stars, Dock.Left); d.Children.Add(stars); d.Children.Add(info); Child = d; }
-        public void Show(Photo p, bool active, string detail, Action toggle)
+        public void Show(Photo p, bool active, string detail, string place, Action toggle)
         {
             Background = active ? Look.Raised : Look.Back; BorderBrush = active ? Look.Text : Look.Line; BorderThickness = new Thickness(0, 0, 0, active ? 3 : 1); left.Children.Clear(); if (p == null) { info.Text = stars.Text = ""; return; }
             left.Children.Add(StatePill(p, toggle)); var k = KeyUi.Item(active ? new Hint { Keys = "Space", Text = p.Mark == Mark.Selected ? "Unselect" : "Select", Do = toggle } : new Hint { Keys = "↑", Text = "Switch to this one" }, 14); k.Margin = new Thickness(16, 0, 0, 0); left.Children.Add(k);
-            stars.Text = new string('★', p.Score); info.Text = p.Name + (detail == "" ? "" : "    " + detail);
+            stars.Text = new string('★', p.Score); info.Inlines.Clear(); var bad = Judge.Problem(p, Judge.Default); if (bad != null) info.Inlines.Add(new System.Windows.Documents.Run((bad == "Blurry" ? "Looks blurry" : bad) + "    ") { Foreground = Look.Bad }); info.Inlines.Add(new System.Windows.Documents.Run(detail + "    " + p.Name + "    " + place));
         }
         public static Border StatePill(Photo p, Action toggle)
         {
