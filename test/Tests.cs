@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -76,7 +77,13 @@ namespace Keepers
         static MainWindow Win()
         {
             new Application(); Settings.Dir = Path.Combine(Path.GetTempPath(), "keepers-test-" + Process.GetCurrentProcess().Id);
-            var w = new MainWindow { WindowState = WindowState.Normal, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, Width = 2560, Height = 1440, ShowActivated = false, ShowInTaskbar = false }; w.Show(); Pump(100); return w;
+            var w = new MainWindow { WindowState = WindowState.Normal, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, Width = 2560, Height = 1440, ShowActivated = false, ShowInTaskbar = false };
+            // Windows won't make a window larger than the screen by itself, and build machines have small screens.
+            w.SourceInitialized += delegate { HwndSource.FromHwnd(new WindowInteropHelper(w).Handle).AddHook(AnySize); }; w.Show(); w.Width = 2559; w.Width = 2560; w.Height = 1439; w.Height = 1440; Pump(100); return w;
+        }
+        static IntPtr AnySize(IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled)
+        {
+            if (msg == 0x24) { for (int at = 8; at <= 32; at += 24) { System.Runtime.InteropServices.Marshal.WriteInt32(lp, at, 6000); System.Runtime.InteropServices.Marshal.WriteInt32(lp, at + 4, 6000); } handled = true; } return IntPtr.Zero;
         }
         static void Shot(Window w, string f)
         {

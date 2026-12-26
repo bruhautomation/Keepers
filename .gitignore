@@ -1,5 +1,5 @@
 *.exe
-test/shots/
+shots/
 dist/
 bin/
 obj/

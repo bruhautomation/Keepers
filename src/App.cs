@@ -10,6 +10,9 @@ using System.Windows;
 using System.Windows.Interop;
 
 [assembly: AssemblyTitle("Keepers")]
+[assembly: AssemblyProduct("Keepers")]
+[assembly: AssemblyCompany("BRUH Automation")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 BRUH Automation. MIT licence.")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
@@ -28,10 +31,12 @@ namespace Keepers
         }
     }
 
-    /// Recent folders and the one preference, in %APPDATA%\Keepers.
+    /// Recent folders and preferences, in %APPDATA%\Keepers.
     public static class Settings
     {
-        public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Keepers");
+        /// With a file called portable.txt beside Keepers.exe, settings stay in that folder instead, so it can live on a USB stick.
+        public static string Dir = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portable.txt")) ? AppDomain.CurrentDomain.BaseDirectory
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Keepers");
         public static List<string> Recent = new List<string>(); public static bool Advance; public static Order Order;
         public static void Load()
         {

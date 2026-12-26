@@ -1,0 +1,29 @@
+name: Windows
+on:
+  push: { branches: [main], paths-ignore: ['mac/**', '**.md', 'docs/**'] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          ./build.ps1
+          ./build.ps1 -Test
+      - name: Draw test photos
+        run: |
+          python -m pip install -q pillow
+          python test/make_photos.py $env:RUNNER_TEMP/set
+      - name: File moves and undo
+        run: test/KeepersTest.exe lib $env:RUNNER_TEMP/lib; exit $LASTEXITCODE
+      - name: The whole window, driven by key presses
+        run: |
+          mkdir shots | Out-Null
+          test/KeepersTest.exe ui $env:RUNNER_TEMP/set shots; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-shots, path: shots, if-no-files-found: ignore }
