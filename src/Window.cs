@@ -476,7 +476,7 @@ namespace Keepers
                 case Key.Enter: if (gridOn) ShowGrid(false); break;
                 case Key.B: OpenCull(); break;
                 case Key.M: Settings.Advance = !Settings.Advance; Settings.Save(); Toast(Settings.Advance ? "Scoring now moves to the next photo." : "Scoring now stays on the photo.", 2.5); break;
-                case Key.H: chrome = !chrome; ShowInfo(); UpdateLayout(); Arrange(); Show(lastDir); if (!chrome) Toast("Everything else is hidden. Press H to bring it back.", 4); break;
+                case Key.H: chrome = !chrome; ShowInfo(); UpdateLayout(); Arrange(); Show(lastDir); if (!chrome) Toast("Everything else is hidden. Press H to bring it back.", 4); else toast.Visibility = Visibility.Collapsed; break;
                 case Key.F: if (Lib.Pending > 0) Finish(null, null); else Toast(Lib.Count(Mark.Selected) > 0 ? "Everything you selected is already in the Selected folder. Press E to open it." : "Nothing selected yet. Press Space on the photos you like.", 3.5); break;
                 case Key.E: if (Directory.Exists(Lib.SelectedFolder)) Process.Start("explorer.exe", "\"" + Lib.SelectedFolder + "\""); else Toast("There's no Selected folder yet. Press F to move your selected photos into it.", 3); break;
                 case Key.Escape:

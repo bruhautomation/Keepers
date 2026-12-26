@@ -30,6 +30,7 @@ final class Root: NSView {
     weak var main: Main?; private var wheel: CGFloat = 0
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
+    override func draw(_ r: NSRect) { Look.back.setFill(); r.fill() }
     override func keyDown(with e: NSEvent) { if let k = Main.key(e), !e.modifierFlags.contains(.command), !e.modifierFlags.contains(.control) { main?.press(k, shift: e.modifierFlags.contains(.shift), repeated: e.isARepeat) } }
     override func scrollWheel(with e: NSEvent) {
         if !e.momentumPhase.isEmpty { return }; if e.phase == .began { wheel = 0 }
@@ -384,7 +385,7 @@ final class Main: NSObject, NSWindowDelegate {
         case "enter": if gridOn { showGrid(false) }
         case "b": openCull()
         case "m": Settings.advance.toggle(); Settings.save(); toast(Settings.advance ? "Scoring now moves to the next photo." : "Scoring now stays on the photo.", 2.5)
-        case "h": chrome.toggle(); arrange(); show(lastDir); if !chrome { toast("Everything else is hidden. Press H to bring it back.", 4) }
+        case "h": chrome.toggle(); arrange(); show(lastDir); if !chrome { toast("Everything else is hidden. Press H to bring it back.", 4) } else { toastView.isHidden = true }
         case "f": if l.pending > 0 { finish(nil, nil) } else { toast(l.count(.selected) > 0 ? "Everything you selected is already in the Selected folder. Press E to open it." : "Nothing selected yet. Press Space on the photos you like.", 3.5) }
         case "e": if FileManager.default.fileExists(atPath: l.selectedFolder) { NSWorkspace.shared.open(URL(fileURLWithPath: l.selectedFolder)) } else { toast("There's no Selected folder yet. Press F to move your selected photos into it.", 3) }
         case "esc": if !chrome { press("h") } else if zoomed { (pairOn ? rightPic : pic).toggleZoom(nil) } else if !grid.marked.isEmpty { grid.marked = []; show(lastDir) } else if pairOn { setPair(false) } else if gridOn { showGrid(false) } else if view != .all { setView(.all) } else { showStart() }
