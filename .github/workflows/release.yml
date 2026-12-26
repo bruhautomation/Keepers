@@ -1,12 +1,28 @@
-# Push a tag such as v1.0.0, or make a release with that tag on GitHub, to publish. Run it by hand to build everything without publishing.
+# Publishes by itself: when the newest version in CHANGELOG.md has no release yet, this builds it, tests it, tags it and
+# publishes it with that part of the changelog as its notes. Run it by hand to build everything; it only publishes a new version.
 name: Release
 on:
-  push: { tags: ['v*'] }
+  push: { branches: [main], paths: ['CHANGELOG.md', '.github/workflows/release.yml'] }
   workflow_dispatch:
 permissions: { contents: write }
-env: { VERSION: "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0' }}" }
+concurrency: { group: release }
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs: { version: "${{ steps.v.outputs.version }}", new: "${{ steps.v.outputs.new }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=$(grep -m1 -oP '^## \K\d+\.\d+\.\d+(?= - )' CHANGELOG.md)
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" -q '.[].tag_name')
+          if grep -qxF "v$v" <<< "$tags"; then new=false; else new=true; fi
+          echo "version=v$v" >> "$GITHUB_OUTPUT"; echo "new=$new" >> "$GITHUB_OUTPUT"; echo "v$v new=$new"
   windows:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    env: { VERSION: "${{ needs.version.outputs.version }}" }
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
@@ -37,6 +53,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "dist/Keepers-*.*", if-no-files-found: error }
   mac:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    env: { VERSION: "${{ needs.version.outputs.version }}" }
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -55,8 +74,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/*, if-no-files-found: error }
   publish:
-    needs: [windows, mac]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, mac]
+    if: needs.version.outputs.new == 'true'
+    env: { VERSION: "${{ needs.version.outputs.version }}" }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,11 +86,5 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          awk -v v="## ${VERSION#v}" 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md; test -s notes.md
-          # A release made by hand on GitHub gets the same files and notes.
-          if gh release view "$VERSION" > /dev/null 2>&1; then
-            gh release upload "$VERSION" dist/* --clobber
-            gh release edit "$VERSION" --title "Keepers ${VERSION#v}" --notes-file notes.md --draft=false --latest
-          else
-            gh release create "$VERSION" dist/* --title "Keepers ${VERSION#v}" --notes-file notes.md
-          fi
+          awk -v v="## ${VERSION#v} " 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notes.md; test -s notes.md
+          gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "Keepers ${VERSION#v}" --notes-file notes.md

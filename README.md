@@ -49,6 +49,8 @@ Neither version needs anything beyond what the system vendor provides.
 
 The tests drive the real window with key presses, on photos that `test/make_photos.py` draws. GitHub runs them for every change.
 
+To release a new version, add it at the top of `CHANGELOG.md`. GitHub then builds, tests, tags and publishes it.
+
 `src` is the Windows app (C#, WPF) and `mac/src` is the Mac app (Swift, AppKit). They share no code, but follow the same design and read each other's `.keepers` files.
 
 [Report a problem](https://github.com/bruhautomation/Keepers/issues/new) if something is wrong or missing.
