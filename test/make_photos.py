@@ -29,7 +29,7 @@ def scene(n):
 
 for n in range(count):
     im = scene(n)
-    if n % 6 == 5: im = im.filter(ImageFilter.GaussianBlur(2 + n / 6))
+    if n % 6 == 5: im = im.filter(ImageFilter.GaussianBlur([1, 1.3, 1.6, 2, 3, 5, 8][n // 6 % 7]))
     if n == count - 3: im = im.point(lambda v: v // 14)
     ex = Image.Exif(); turn = n == 7
     if turn: im = im.crop((800, 0, 2133, 2000)).rotate(90, expand=True); ex[0x112] = 6
