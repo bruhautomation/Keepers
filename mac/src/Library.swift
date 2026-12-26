@@ -1,6 +1,6 @@
 // One open folder: its photos, marks, scores, undo history, saved state and the Selected folder on disk.
 // Reads and writes the same .keepers file as the Windows version, so a folder can move between the two.
-import Foundation
+import AppKit
 
 enum Mark: Int { case none = 0, discarded = 1, selected = 2 }
 enum Show: Int { case all, selected, unselected, discarded }
