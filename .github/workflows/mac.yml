@@ -27,8 +27,10 @@ jobs:
       - name: Draw test photos
         run: python3 -m venv v && v/bin/pip -q install pillow && v/bin/python test/make_photos.py "$RUNNER_TEMP/set"
       - run: mac/build/KeepersTest lib "$RUNNER_TEMP/lib"
-      - run: mkdir shots && mac/build/KeepersTest ui "$RUNNER_TEMP/set" shots
-      - run: mac/build/KeepersTest speed "$RUNNER_TEMP/set"
+      - if: "!cancelled()"
+        run: mkdir shots && mac/build/KeepersTest ui "$RUNNER_TEMP/set" shots
+      - if: "!cancelled()"
+        run: mac/build/KeepersTest speed "$RUNNER_TEMP/set"
       # Screenshots go to a throwaway branch, replaced by every run, so changes to the look can be reviewed.
       - name: Save screenshots
         if: always() && github.event_name != 'pull_request'
