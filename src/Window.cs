@@ -248,7 +248,7 @@ namespace Keepers
         {
             if (Lib == null) return; var l = new List<Hint>(); var t = Target; bool sel = t != null && t.Mark == Mark.Selected;
             var undo = H("Backspace", "Undo", Key.Back); var flip = new Hint { Keys = "← →", Text = "Flip", Do = () => Press(Key.Right, false, false, false), First = () => Press(Key.Left, false, false, false) }; var score = new Hint { Keys = "1–5", Text = "Score" };
-            string x = View == View.Discarded ? "Put back" : View == View.Selected ? "Take out" : "Discard"; Brush xc = x == "Discard" ? Look.Bad : null;
+            string x = View == View.Discarded ? "Put back" : View == View.Selected ? "Take out" : "Discard"; if (Scan != null) ShowProgress(); Brush xc = x == "Discard" ? Look.Bad : null;
             int into = Lib.Photos.Count(p => p.Pending && p.Mark == Mark.Selected), back = Lib.Pending - into; var finish = H("F", into > 0 ? "Move " + into + " to Selected" : back > 0 ? "Move " + back + " back" : "Finish", Key.F);
             if (cullOn)
             {
@@ -396,7 +396,7 @@ namespace Keepers
             if (k != Key.Enter) return; ask.Visibility = Visibility.Collapsed; int moved, back; var err = Lib.Finish(out moved, out back); ShowInfo(); dirty = true;
             if (err != null) { Toast(err, 12); return; }
             if (then != null) { then(); return; }
-            string did = (moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : ""); last.Text = did.Trim(); last.Foreground = Look.Good; progress.Text = ""; ShowKeys();
+            string did = (moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : ""); last.Text = did.Trim(); last.Foreground = Look.Good; ShowKeys();
             Toast(did + (moved > 0 ? "E opens the folder. To put one back, unselect it and press F." : ""), 7);
         }
 
@@ -493,6 +493,10 @@ namespace Keepers
         /// Dates arrive as files are read. Put the photos in order again when they do, without leaving the current one.
         void Resort() { if (Lib.Order == Order.BestScore || Lib.Order == Order.Name || !Lib.Sort(Lib.Order)) return; bool la = leftActive; var marks = Grid.Marked.ToList(); Rebuild(Cur); foreach (var p in marks) Grid.Marked.Add(p); if (la) Side(true); }
 
+        void ShowProgress()
+        {
+            int wait = Lib.Pending; progress.Text = (wait > 0 ? wait + " to move when you finish" : "") + (Scan.Finished ? "" : (wait > 0 ? "\n" : "") + "Checking for blur: " + Scan.Done + " of " + Scan.Total);
+        }
         void OnTick(object s, EventArgs e)
         {
             ticks++; if (toast.Visibility == Visibility.Visible && DateTime.UtcNow > toastEnd) toast.Visibility = Visibility.Collapsed;
@@ -500,7 +504,7 @@ namespace Keepers
             if (dirty) { dirty = false; strip.InvalidateVisual(); if (gridOn) Grid.InvalidateVisual(); if (Pic.Img == null || pairOn && (LeftPic.Img == null || RightPic.Img == null)) ShowPicture(); }
             if (ticks % 8 != 0) return;
             if (sortedAt < 1 && Scan.HeadersDone) { sortedAt = 1; Resort(); } if (sortedAt < 2 && Scan.Finished) { sortedAt = 2; Resort(); }
-            int wait = Lib.Pending; progress.Text = (wait > 0 ? wait + " to move when you finish" : "") + (Scan.Finished ? "" : (wait > 0 ? "\n" : "") + "Checking for blur: " + Scan.Done + " of " + Scan.Total);
+            ShowProgress();
             if (cullOn && !Scan.Finished) FillCull(); else if (cullOn) ShowHead();
             if (Scan.Finished && !saved) { saved = true; Lib.SaveSoon(); if (cullOn) FillCull(); }
             if (Cur != null && ((warn.Text == "") != (Judge.Problem(Cur, Judge.Default) == null) || !detail.Text.Contains("ISO") && Cur.Meta != null && Cur.Meta.Iso > 0)) ShowInfo();

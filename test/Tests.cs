@@ -97,8 +97,8 @@ namespace Keepers
             w.Open(dir); Until(() => w.Scan.Finished, 90000); Pump(900); foreach (var p in w.List) Console.WriteLine("  {0} sharp {1:0.000} mean {2:0} {3}", p.Name, p.Quality.Sharp, p.Quality.Mean, Judge.Problem(p, Judge.Default));
             Action<int> at = i => { K(Key.Home); for (int n = 0; n < i; n++) K(Key.Right); };
             foreach (int i in new[] { 0, 7, 13, 19, 22 }) { at(i); K(Key.Space); } at(3); K(Key.D5); K(Key.Space); K(Key.Left); snap("photo");
-            at(3); K(Key.C); snap("compare"); K(Key.C); K(Key.B); K(Key.Right); K(Key.Space); snap("bad"); K(Key.Escape);
-            at(13); K(Key.D4); at(2); K(Key.G); for (int n = 0; n < 4; n++) Sh(Key.Right); snap("grid"); K(Key.Escape); K(Key.Escape); at(3); K(Key.F); snap("finish"); K(Key.Escape); K(Key.F1); snap("help");
+            at(3); K(Key.C); snap("compare"); K(Key.C); w.Width = 1500; w.Height = 640; Pump(300); K(Key.B); K(Key.Right); K(Key.Space); snap("bad"); K(Key.Escape); w.Width = 2560; w.Height = 1440; Pump(300);
+            at(13); K(Key.D4); at(2); K(Key.G); for (int n = 0; n < 4; n++) Sh(Key.Right); snap("grid"); K(Key.Escape); K(Key.Escape); at(3); w.Width = 1500; w.Height = 640; Pump(300); K(Key.F); snap("finish"); K(Key.Escape); K(Key.F1); snap("help");
         }
         static void Ui(string dir, string outDir)
         {
