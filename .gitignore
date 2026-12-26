@@ -1,0 +1,7 @@
+*.exe
+test/shots/
+dist/
+bin/
+obj/
+.keepers
+.DS_Store
