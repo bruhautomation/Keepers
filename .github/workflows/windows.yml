@@ -4,6 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions: { contents: write }
+concurrency: { group: "windows-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
     runs-on: windows-2022
@@ -22,7 +23,7 @@ jobs:
         run: test/KeepersTest.exe lib $env:RUNNER_TEMP/lib; exit $LASTEXITCODE
       - name: The whole window, driven by key presses
         run: |
-          Set-DisplayResolution -Width 2560 -Height 1440 -Force
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
           mkdir shots | Out-Null
           test/KeepersTest.exe ui $env:RUNNER_TEMP/set shots; exit $LASTEXITCODE
       # Screenshots go to a throwaway branch, replaced by every run, so changes to the look can be reviewed.

@@ -102,7 +102,7 @@ namespace Keepers
         void Arrange()
         {
             Bar.Fit(ActualWidth);
-            side = Math.Max(208, Math.Min(270, (ActualWidth - (ActualHeight - 76) * 1.5) / 2)); info.Width = side - 28; foot.Width = side - 34; strip.Width = side - 40; Put(gridPage, chrome ? side : 0, 0, 0, 0);
+            side = Math.Max(208, Math.Min(270, (ActualWidth - (ActualHeight - 76) * 1.5) / 2)); info.Width = side - 28; foot.Width = side - 34; strip.Width = side - 40; toastText.MaxWidth = Math.Max(300, Math.Min(820, ActualWidth - 2 * side - 70)); Put(gridPage, chrome ? side : 0, 0, 0, 0);
             Pic.SideInset = chrome ? side : 0; Pic.Pad = LeftPic.Pad = RightPic.Pad = chrome ? 7 : 0; Refocus();
         }
         void Refocus() { if (Lib == null) return; var v = pairOn ? RightPic : Pic; Loader.Focus(List, Index, lastDir, v.PxW, v.PxH, pairOn); v.InvalidateVisual(); }
@@ -396,7 +396,7 @@ namespace Keepers
             if (k != Key.Enter) return; ask.Visibility = Visibility.Collapsed; int moved, back; var err = Lib.Finish(out moved, out back); ShowInfo(); dirty = true;
             if (err != null) { Toast(err, 12); return; }
             if (then != null) { then(); return; }
-            string did = (moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : ""); last.Text = did.Trim(); last.Foreground = Look.Good; ShowKeys();
+            string did = (moved > 0 ? "Moved " + N(moved) + " to Selected. " : "") + (back > 0 ? "Moved " + N(back) + " back. " : ""); last.Text = did.Trim(); last.Foreground = Look.Good; progress.Text = ""; ShowKeys();
             Toast(did + (moved > 0 ? "E opens the folder. To put one back, unselect it and press F." : ""), 7);
         }
 

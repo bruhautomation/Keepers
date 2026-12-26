@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.0.0 - 2026-12-26
+
+The first public release, for Windows and Mac.
+
+- **Flip and pick.** Space selects a photo and moves on, X discards it, and the arrow keys skip. The bar along the bottom always shows what each key does.
+- **Compare two photos** side by side, and zoom both to the same spot.
+- **Find bad photos.** B lists the shots that look blurry, too dark or blown out, and you can keep any of them before discarding the rest.
+- **Score photos** from 1 to 5, then sort by score or show only that score and up.
+- **Change many at once** in the thumbnail grid.
+- **Undo every step**, a batch included.
+- **Finish** moves the photos you selected into a `Selected` folder. Every other file stays where it was, and nothing is deleted or overwritten.
+- **Install it or just run it.** Windows has an installer and a portable zip. The Mac app is a disk image or a zip, for Apple silicon and Intel.

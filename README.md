@@ -1,42 +1,58 @@
 # Keepers
 
-A small full-screen photo picker for Windows. Double-click `Keepers.exe`, open a folder, and flip through.
-The bar along the bottom always shows what each key does right now. You can click those too.
+Keepers is a small, fast app for picking the good photos out of a folder, on Windows and Mac.
 
-## How it works
+![Keepers showing one photo with its state, score and exposure on the left, the next photos on the right, and every key along the bottom](docs/keepers.webp)
 
-1. Open a folder (**O**, or drop one on the window). **T** changes the order: oldest, newest, best score, name.
-2. **Space** selects a photo and moves on. On a selected photo, **Space** unselects it. **→** skips, **X** discards,
-   **Backspace** undoes. Selected photos have a green frame.
-3. **B** shows photos that look blurry, too dark or blown out. Check them, then **Enter** discards the lot.
-4. **Tab** flips between Selected and Not selected. **S**, **N** and **A** go straight to selected, not selected and all.
-5. **F** finishes: selected photos move into a `Selected` folder inside the original folder. Everything else, including
-   blurry and discarded photos, stays where it was.
-6. **E** opens the `Selected` folder, ready to drag into Google Photos.
+- **The keys are on screen.** The bar along the bottom always shows what each key does right now, and you can click them too.
+- **Compare two at a time.** Near-identical shots sit side by side and turn like pages. Discard one and the other meets the next photo.
+- **Blurry photos are found for you.** One key lists the shots that look blurry, too dark or blown out. You decide what goes.
+- **Undo goes all the way back**, one step per key press, even for a hundred photos changed at once.
+- **Nothing is deleted.** When you finish, the photos you selected move into a `Selected` folder. Every other file stays where it was.
 
-**F1** lists every shortcut.
+It runs on your computer, with no account, and never goes online.
 
-## Comparing two photos (C)
+## Install
 
-The later photo is on the right, the one before it on the left. **→** and **←** turn the page by one photo.
-**Space**, **X** and scores act on the right photo; press **↑** (or click) to switch to the left one. If you discard one,
-the other stays and meets the next photo. **Z** zooms both to the same spot.
+Download from the [latest release](https://github.com/bruhautomation/Keepers/releases/latest).
 
-## Changing many at once (G)
+| File | For |
+|---|---|
+| `Keepers-Setup.exe` | Windows 10 or 11, installed for you alone. No administrator needed. |
+| `Keepers-Windows-portable.zip` | Windows, with nothing installed. Unzip it anywhere, a USB stick included, and open `Keepers.exe`. |
+| `Keepers-Mac.dmg` | macOS 12 or later, Apple silicon or Intel. Drag Keepers to Applications. |
+| `Keepers-Mac.zip` | The same Mac app without the disk image. It runs from any folder. |
 
-In the grid, highlight photos by dragging across them, with **Shift+arrows**, **Shift+click**, **Ctrl+click** or **Ctrl+A**.
-Then **Space** selects them all, **U** marks them not selected, **X** discards them and **1–5** scores them. One
-**Backspace** undoes the whole batch.
+The files aren't code-signed, so your computer asks once before opening them:
 
-## Good to know
+- **Windows:** select **More info**, then **Run anyway**.
+- **Mac:** select **Done**, then open **System Settings › Privacy & Security** and select **Open Anyway** beside Keepers.
 
-- Nothing moves until you finish. If you quit first, it asks, and it can remember your picks for next time.
-- Undo still works after finishing; press **F** again to move the photos back.
-- Nothing is ever deleted, overwritten or edited. "Discarded" only hides a photo inside the app.
-- Scores, discards and your place are kept in a small hidden file called `.keepers` in the photo folder.
-- If a photo has both a RAW and a JPG, only the JPG is shown and moved.
-- Opens JPG, HEIC, PNG, WebP, TIFF and most RAW files. Videos are ignored.
+## Use
 
-## Rebuilding
+1. Press <kbd>O</kbd> and pick a folder, or drop one on the window.
+2. Press <kbd>Space</kbd> to select a photo and move on, <kbd>→</kbd> to skip it, <kbd>X</kbd> to discard it. <kbd>Backspace</kbd> (<kbd>Delete</kbd> on a Mac) undoes.
+3. Press <kbd>F</kbd> to finish. The photos you selected move into `Selected`, inside the same folder.
 
-`build.ps1` uses the compiler that comes with Windows. `build.ps1 -Test` builds the tests in `test`.
+<kbd>F1</kbd> lists every key.
+
+## Documentation
+
+[bruhautomation.com/keepers](https://bruhautomation.com/keepers/) has the [Quick Start](https://bruhautomation.com/keepers/quickstart/), the [User Guide](https://bruhautomation.com/keepers/guide/) and [every shortcut](https://bruhautomation.com/keepers/reference/).
+
+## Build it yourself
+
+Neither version needs anything beyond what the system vendor provides.
+
+- **Windows:** `build.ps1` uses the C# compiler that comes with Windows and writes `Keepers.exe`. `build.ps1 -Test` builds the tests.
+- **Mac:** `mac/build.sh` uses Apple's command line tools (`xcode-select --install`) and writes `mac/build/Keepers.app`. `mac/build.sh test` builds the tests.
+
+The tests drive the real window with key presses, on photos that `test/make_photos.py` draws. GitHub runs them for every change.
+
+`src` is the Windows app (C#, WPF) and `mac/src` is the Mac app (Swift, AppKit). They share no code, but follow the same design and read each other's `.keepers` files.
+
+[Report a problem](https://github.com/bruhautomation/Keepers/issues/new) if something is wrong or missing.
+
+## Licence
+
+[MIT](LICENSE). The photos in the pictures are [credited here](docs/PHOTOS.md).

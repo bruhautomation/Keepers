@@ -4,6 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions: { contents: write }
+concurrency: { group: "mac-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
     runs-on: macos-15

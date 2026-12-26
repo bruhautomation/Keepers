@@ -99,7 +99,7 @@ final class Main: NSObject, NSWindowDelegate {
     }
     private func placeEmpty() { let z = Look.str(emptyText, 19).size(); empty.isHidden = emptyText.isEmpty || lib == nil; empty.frame = NSRect(x: (root.bounds.width - z.width) / 2, y: pic.frame.midY - z.height / 2, width: ceil(z.width) + 4, height: ceil(z.height) + 4); empty.needsDisplay = true }
     private func placeToast() {
-        let b = Look.str(toastView.text, 16).boundingRect(with: NSSize(width: min(820, root.bounds.width - 120), height: 400), options: [.usesLineFragmentOrigin]).size, w = ceil(b.width) + 48, h = ceil(b.height) + 26
+        let b = Look.str(toastView.text, 16).boundingRect(with: NSSize(width: max(300, min(820, root.bounds.width - 2 * info.frame.width - 100)), height: 400), options: [.usesLineFragmentOrigin]).size, w = ceil(b.width) + 48, h = ceil(b.height) + 26
         toastView.frame = NSRect(x: (root.bounds.width - w) / 2, y: pic.frame.maxY - h - 28, width: w, height: h); toastView.needsDisplay = true
     }
     private func refocus() { if lib == nil { return }; let v = pairOn ? rightPic : pic; loader.focus(list, index, lastDir, v.pxW, v.pxH) }

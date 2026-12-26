@@ -123,7 +123,7 @@ namespace Keepers
                 // The frame says at a glance whether this photo is in.
                 var f = Zoomed ? new Rect(RenderSize) : r; f.Inflate(Zoomed ? -2.5 : 2.5, Zoomed ? -2.5 : 2.5); dc.DrawRectangle(null, new Pen(Photo.Mark == Mark.Selected ? Look.Good : Look.Bad, 5), f);
             }
-            else if (Photo != null && Photo.Failed) { var t = Look.Label("This photo couldn't be opened", 18, Look.Dim); dc.DrawText(t, new Point((ActualWidth - t.Width) / 2, ActualHeight / 2)); }
+            else if (Photo != null && Photo.Failed) { bool heic = Photo.Name.EndsWith(".heic", StringComparison.OrdinalIgnoreCase) || Photo.Name.EndsWith(".heif", StringComparison.OrdinalIgnoreCase); var t = Look.Label(heic ? "Windows can't open HEIC photos yet. Get HEIF Image Extensions from the Microsoft Store." : "This photo couldn't be opened", 18, Look.Dim); dc.DrawText(t, new Point((ActualWidth - t.Width) / 2, ActualHeight / 2)); }
         }
         public void ToggleZoom(Point? p)
         {
